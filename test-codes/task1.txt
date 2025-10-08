@@ -1,0 +1,11 @@
+long factorial(int target_depth, long a, int depth) {
+    if (depth > target_depth) {
+        return a;
+    }
+
+    long result = factorial(a * depth, depth + 1, target_depth);
+    depth = depth + 1;
+    return result;
+}
+
+print(factorial(3, 1, 1))
