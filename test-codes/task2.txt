@@ -11,9 +11,12 @@ void recursiveBubbleSort(int[] A, int n) {
         }
     }
 
-    recursiveBubbleSort(A, n - 1)
+    recursiveBubbleSort(A, n - 1);
 }
 
+int size = 7;
 int[] arr = [64, 34, 25, 12, 22, 11, 90];
-print(recursiveBubbleSort(arr, 7));
-
+recursiveBubbleSort(arr, size);
+for (int i = 0; i < size; i = i + 1) {
+    print(arr[i]);
+}
