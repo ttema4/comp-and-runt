@@ -3,26 +3,32 @@
 
 namespace VM {
 
-VirtualMachine::VirtualMachine() {}
-VirtualMachine::~VirtualMachine() {}
+VirtualMachine::VirtualMachine() {
+    // Heap initialized automatically
+}
+
+VirtualMachine::~VirtualMachine() {
+    delete mainContext;
+}
 
 void VirtualMachine::loadProgram(const Program& prog) {
     program = prog;
-    ip = 0;
+    // Reset context
+    if (mainContext) delete mainContext;
+    mainContext = new ExecutionContext(&heap, &program);
 }
 
 void VirtualMachine::run() {
-    std::cout << "VM Started. (Interpreter Stub)" << std::endl;
-    // Main loop will go here
-}
-
-const Function& VirtualMachine::getCurrentFunction() const {
-    // Stub: usually determined by callStack or current context
-    return program.functions[0];
-}
-
-void VirtualMachine::executeInstruction() {
-    // Switch case for opcodes
+    if (!mainContext) {
+        std::cerr << "No program loaded!" << std::endl;
+        return;
+    }
+    
+    try {
+        interpreter.run(*mainContext);
+    } catch (const std::exception& e) {
+        std::cerr << "Runtime Error: " << e.what() << std::endl;
+    }
 }
 
 } // namespace VM

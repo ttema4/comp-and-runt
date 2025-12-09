@@ -8,15 +8,21 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Include directories
 include_directories(include)
 
-# Find all source files
+# Find source files (excluding main.cpp for tests)
 file(GLOB_RECURSE SOURCES "src/*.cpp")
+list(FILTER SOURCES EXCLUDE REGEX "src/main.cpp")
 
-# Create executable
-add_executable(vm ${SOURCES})
+# --- Main Executable ---
+add_executable(vm src/main.cpp ${SOURCES})
+
+# --- Tests ---
+add_executable(vm_tests tests/basic_test.cpp ${SOURCES})
 
 # Compiler warnings
 if(MSVC)
     target_compile_options(vm PRIVATE /W4)
+    target_compile_options(vm_tests PRIVATE /W4)
 else()
     target_compile_options(vm PRIVATE -Wall -Wextra -pedantic)
+    target_compile_options(vm_tests PRIVATE -Wall -Wextra -pedantic)
 endif()

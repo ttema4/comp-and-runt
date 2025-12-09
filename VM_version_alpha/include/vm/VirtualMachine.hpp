@@ -1,17 +1,10 @@
 #pragma once
-#include <vector>
-#include "common/Types.hpp"
 #include "loader/BytecodeLoader.hpp"
 #include "memory/Heap.hpp"
-#include "vm/Stack.hpp"
+#include "vm/ExecutionContext.hpp"
+#include "vm/Interpreter.hpp"
 
 namespace VM {
-
-struct CallFrame {
-    uint16_t funcId;
-    size_t returnIp; // Instruction Pointer to return to
-    size_t basePointer; // Index in stack where locals start
-};
 
 class VirtualMachine {
 public:
@@ -24,15 +17,11 @@ public:
 private:
     Program program;
     Heap heap;
-    Stack stack;
-    std::vector<CallFrame> callStack;
+    Interpreter interpreter;
     
-    size_t ip = 0; // Instruction Pointer
-    
-    void executeInstruction();
-    
-    // Helper to get current function code
-    const Function& getCurrentFunction() const;
+    // The state is now encapsulated here
+    // In future, this could be a vector<ExecutionContext*> for threads
+    ExecutionContext* mainContext = nullptr;
 };
 
 } // namespace VM
