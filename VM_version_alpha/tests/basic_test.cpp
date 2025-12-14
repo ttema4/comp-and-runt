@@ -315,8 +315,6 @@ void test_arrays_literal() {
     
     // Check element at index 1 (should be 20)
     // Stack has [ArrayRef]
-    // Duplicate ref for GET_EL (since GET_EL consumes it) - wait, no DUP opcode.
-    // We'll just use it.
     
     // GET_EL: arr[1]
     func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 1); // idx
