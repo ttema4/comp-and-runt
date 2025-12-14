@@ -1,6 +1,7 @@
 #include "loader/BytecodeLoader.hpp"
 #include <fstream>
 #include <iostream>
+#include <cstring>
 
 namespace VM {
 
@@ -13,7 +14,8 @@ Program BytecodeLoader::loadFromFile(const std::string& filename) {
     BytecodeHeader header;
     file.read(reinterpret_cast<char*>(&header), sizeof(header));
     
-    if (header.magic != 0x50524F47) { // "PROG"
+    const char expectedMagic[] = {'P', 'R', 'O', 'G'};
+    if (std::memcmp(&header.magic, expectedMagic, 4) != 0) {
         throw std::runtime_error("Invalid magic bytes");
     }
 
@@ -21,14 +23,16 @@ Program BytecodeLoader::loadFromFile(const std::string& filename) {
     prog.entryPoint = header.entryPoint;
 
     for (uint32_t i = 0; i < header.funcCount; ++i) {
-        Function func;
-        file.read(reinterpret_cast<char*>(&func.id), sizeof(func.id));
-        file.read(reinterpret_cast<char*>(&func.argsCount), sizeof(func.argsCount));
-        file.read(reinterpret_cast<char*>(&func.localsCount), sizeof(func.localsCount));
-        file.read(reinterpret_cast<char*>(&func.codeSize), sizeof(func.codeSize));
+        FunctionHeader fHeader;
+        file.read(reinterpret_cast<char*>(&fHeader), sizeof(fHeader));
 
-        func.code.resize(func.codeSize);
-        file.read(reinterpret_cast<char*>(func.code.data()), func.codeSize);
+        Function func;
+        func.id = fHeader.id;
+        func.argsCount = fHeader.argsCount;
+        func.localsCount = fHeader.localsCount;
+        
+        func.code.resize(fHeader.codeSize);
+        file.read(reinterpret_cast<char*>(func.code.data()), fHeader.codeSize);
         
         prog.functions.push_back(func);
     }

@@ -8,12 +8,27 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    std::cout << "VM v0.1 Alpha" << std::endl;
+    std::cout << "============================================================" << std::endl;
+    std::cout << "   CUSTOM VM v0.1 Alpha              " << std::endl;
+    std::cout << "   (c) 2025 matmercs & ttema4        " << std::endl;
+    std::cout << "============================================================" << std::endl;
     std::cout << "Loading: " << argv[1] << std::endl;
 
     try {
         VM::Program prog = VM::BytecodeLoader::loadFromFile(argv[1]);
-        std::cout << "Program loaded. Entry point: " << prog.entryPoint << std::endl;
+        
+        size_t totalCodeSize = 0;
+        for(const auto& f : prog.functions) {
+            totalCodeSize += f.code.size();
+        }
+
+        std::cout << "------------------------------------------------------------" << std::endl;
+        std::cout << " Program Info:" << std::endl;
+        std::cout << "   Entry Point ID : " << prog.entryPoint << std::endl;
+        std::cout << "   Function Count : " << prog.functions.size() << std::endl;
+        std::cout << "   Total Code Size: " << totalCodeSize << " bytes" << std::endl;
+        std::cout << "------------------------------------------------------------" << std::endl;
+        std::cout << "Starting VM Execution...\n" << std::endl;
 
         VM::VirtualMachine vm;
         vm.loadProgram(prog);
