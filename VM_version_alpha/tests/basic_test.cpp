@@ -335,6 +335,96 @@ void test_arrays_literal() {
     std::cout << "PASSED" << std::endl;
 }
 
+void test_arrays_literal_underflow() {
+    std::cout << "[Test] Arrays Literal Underflow... ";
+    
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 0;
+    
+    // Push only 1 element
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 10);
+    
+    // Try to create array of 3 elements
+    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit16(func.code, 3);
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    bool caught = false;
+    try {
+        run_test_program(prog, [](ExecutionContext&){});
+    } catch (const std::runtime_error& e) {
+        if (std::string(e.what()) == "Stack underflow in NEW_ARR_LIT") {
+            caught = true;
+        }
+    }
+    
+    assert(caught);
+    std::cout << "PASSED" << std::endl;
+}
+
+void test_jump_out_of_bounds() {
+    std::cout << "[Test] Jump Out of Bounds... ";
+    
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 0;
+    
+    // JMP +1000 (way out of bounds)
+    func.code.push_back((uint8_t)OpCode::JMP); emit32(func.code, 1000);
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    bool caught = false;
+    try {
+        run_test_program(prog, [](ExecutionContext&){});
+    } catch (const std::runtime_error& e) {
+        if (std::string(e.what()) == "Jump target out of bounds") {
+            caught = true;
+        }
+    }
+    
+    assert(caught);
+    std::cout << "PASSED" << std::endl;
+}
+
+void test_invalid_var_access() {
+    std::cout << "[Test] Invalid Variable Access... ";
+    
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 1; // Only 1 local
+    
+    // Try to access local variable 5 (out of bounds)
+    func.code.push_back((uint8_t)OpCode::LOAD_VAR); emit16(func.code, 5);
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    bool caught = false;
+    try {
+        run_test_program(prog, [](ExecutionContext&){});
+    } catch (const std::runtime_error& e) {
+        if (std::string(e.what()) == "Invalid variable index: 5") {
+            caught = true;
+        }
+    }
+    
+    assert(caught);
+    std::cout << "PASSED" << std::endl;
+}
+
 void test_call_ret() {
     std::cout << "[Test] CALL/RET... ";
     
@@ -390,6 +480,34 @@ void test_intrinsic_sqrt() {
     std::cout << "PASSED" << std::endl;
 }
 
+void test_intrinsic_print() {
+    std::cout << "[Test] Intrinsic PRINT... ";
+
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 0;
+    
+    // PRINT 12345
+    func.code.push_back(static_cast<uint8_t>(OpCode::LOAD_CONST));
+    emit64(func.code, 12345);
+    func.code.push_back(static_cast<uint8_t>(OpCode::PRINT));
+    
+    func.code.push_back(static_cast<uint8_t>(OpCode::HALT));
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    // We just verify it doesn't crash. 
+    // In a real test framework we might capture stdout.
+    run_test_program(prog, [](ExecutionContext& ctx) {
+        assert(ctx.stack.size() == 0); // PRINT consumes the value
+    });
+
+    std::cout << "PASSED" << std::endl;
+}
+
 int main() {
     std::cout << "Running Extended Unit Tests..." << std::endl;
     
@@ -402,8 +520,12 @@ int main() {
         test_control_flow_jz();
         test_arrays_basic();
         test_arrays_literal();
+        test_arrays_literal_underflow();
+        test_jump_out_of_bounds();
+        test_invalid_var_access();
         test_call_ret();
         test_intrinsic_sqrt();
+        test_intrinsic_print();
     } catch (const std::exception& e) {
         std::cerr << "FAILED with exception: " << e.what() << std::endl;
         return 1;

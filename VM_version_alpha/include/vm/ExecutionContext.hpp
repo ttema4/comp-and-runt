@@ -46,6 +46,8 @@ struct ExecutionContext {
 private:
     template <typename T>
     T read() {
+        static_assert(std::is_integral<T>::value, "T must be an integral type");
+        
         if (!currentFunction || ip + sizeof(T) > currentFunction->code.size()) {
              throw std::runtime_error("Instruction Pointer Out of Bounds");
         }

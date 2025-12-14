@@ -136,6 +136,9 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         case OpCode::LOAD_VAR: {
             uint16_t idx = ctx.readU16();
             size_t base = ctx.callStack.back().basePointer;
+            if (base + idx >= ctx.stack.size()) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
             ctx.stack.push(ctx.stack.at(base + idx));
             break;
         }
@@ -143,6 +146,9 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
             uint16_t idx = ctx.readU16();
             Value val = ctx.stack.pop();
             size_t base = ctx.callStack.back().basePointer;
+            if (base + idx >= ctx.stack.size()) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
             ctx.stack.at(base + idx) = val;
             break;
         }
@@ -189,13 +195,36 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         case OpCode::CMP_EQ: {
             Value b = ctx.stack.pop();
             Value a = ctx.stack.pop();
-            ctx.stack.push(Value::fromInt(a.asInt() == b.asInt()));
+            
+            // Type-aware equality: compare ints by value, references by address.
+            int64_t result = 0;
+            if (a.isInt() && b.isInt()) {
+                result = (a.asInt() == b.asInt());
+            } else if (a.isRef() && b.isRef()) {
+                // NOTE: Reference equality compares pointer addresses, not contents.
+                result = (a.asPtr() == b.asPtr());
+            } else {
+                // Different types are never equal
+                result = 0;
+            }
+            ctx.stack.push(Value::fromInt(result));
             break;
         }
         case OpCode::CMP_NE: {
             Value b = ctx.stack.pop();
             Value a = ctx.stack.pop();
-            ctx.stack.push(Value::fromInt(a.asInt() != b.asInt()));
+            
+            // Type-aware inequality
+            int64_t result = 0;
+            if (a.isInt() && b.isInt()) {
+                result = (a.asInt() != b.asInt());
+            } else if (a.isRef() && b.isRef()) {
+                result = (a.asPtr() != b.asPtr());
+            } else {
+                // Different types are always not equal
+                result = 1;
+            }
+            ctx.stack.push(Value::fromInt(result));
             break;
         }
         case OpCode::CMP_LT: {
@@ -226,14 +255,25 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         // --- Control Flow ---
         case OpCode::JMP: {
             int32_t offset = ctx.readI32();
-            ctx.ip += offset;
+            // Use signed arithmetic for calculation to handle negative offsets correctly before casting back
+            int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+            
+            if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                throw std::runtime_error("Jump target out of bounds");
+            }
+            ctx.ip = static_cast<size_t>(newIp);
             break;
         }
         case OpCode::JZ: {
             int32_t offset = ctx.readI32();
             Value cond = ctx.stack.pop();
             if (cond.asInt() == 0) {
-                ctx.ip += offset;
+                int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+                
+                if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                    throw std::runtime_error("Jump target out of bounds");
+                }
+                ctx.ip = static_cast<size_t>(newIp);
             }
             break;
         }
@@ -253,6 +293,9 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
 
         case OpCode::NEW_ARR_LIT: {
             uint16_t count = ctx.readU16();
+            if (ctx.stack.size() < count) {
+                throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
+            }
             ArrayObject* arr = ctx.heap->allocateArray(count);
             
             // Pop elements in reverse order (stack is LIFO)
