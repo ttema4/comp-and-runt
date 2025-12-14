@@ -70,7 +70,6 @@ def parse_asm(filename):
     # Regex patterns
     re_func_header = re.compile(r'; FUNCTION (\d+): .* \(ID: (\d+)\)')
     re_func_meta   = re.compile(r'; ARGS: (\d+) \| LOCALS: (\d+)')
-    re_instruction = re.compile(r'^\s*\d+: ([A-Z_]+)(?:\s+([+\-]?\d+))?')
 
     for line in lines:
         line = line.strip()
