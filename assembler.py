@@ -54,11 +54,9 @@ ARG_FORMATS = {
     'NEW_ARR_LIT': 'u16', 
 }
 
-# Fix for NEW_ARR based on standard stack machine logic usually:
-# If spec says "Op + Args: 1", then it takes from stack.
-# If spec says "Op + Args: 1 + 2", it takes immediate.
-# Let's stick to the map above, but double check specific opcodes if errors occur.
-
+# NEW_ARR pops the array size from the stack (no immediate argument).
+# NEW_ARR_LIT takes the array size as an immediate argument (u16).
+# See ARG_FORMATS above for how arguments are handled for each opcode.
 def parse_asm(filename):
     with open(filename, 'r') as f:
         lines = f.readlines()
