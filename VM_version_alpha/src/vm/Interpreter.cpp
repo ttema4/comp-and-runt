@@ -1,15 +1,42 @@
 #include "vm/Interpreter.hpp"
 #include <iostream>
 #include <cmath>
+#include <stdexcept>
 
 namespace VM {
+
+// --- Helpers ---
+
+static inline int64_t popInt(ExecutionContext& ctx) {
+    Value v = ctx.stack.pop();
+    if (!v.isInt()) throw std::runtime_error("Type Error: Expected Integer");
+    return v.asInt();
+}
+
+static inline ArrayObject* popArray(ExecutionContext& ctx) {
+    Value v = ctx.stack.pop();
+    if (!v.isRef()) throw std::runtime_error("Type Error: Expected Array Reference");
+    return static_cast<ArrayObject*>(v.asPtr());
+}
+
+static inline void checkBounds(const ArrayObject* arr, int64_t idx) {
+    if (idx < 0 || idx >= static_cast<int64_t>(arr->length)) {
+        throw std::runtime_error("Runtime Error: Index out of bounds");
+    }
+}
+
+static const Function* findFunction(const Program* prog, uint16_t id) {
+    if (!prog) return nullptr;
+    for (const auto& f : prog->functions) {
+        if (f.id == id) return &f;
+    }
+    return nullptr;
+}
 
 // --- Intrinsic Implementations ---
 
 static void intrinsic_print(ExecutionContext& ctx) {
-    if (ctx.stack.size() == 0) {
-        throw std::runtime_error("Stack underflow in PRINT");
-    }
+    if (ctx.stack.size() == 0) throw std::runtime_error("Stack underflow in PRINT");
     Value v = ctx.stack.pop();
     if (v.isInt()) {
         std::cout << v.asInt() << std::endl;
@@ -19,23 +46,15 @@ static void intrinsic_print(ExecutionContext& ctx) {
 }
 
 static void intrinsic_sqrt(ExecutionContext& ctx) {
-     if (ctx.stack.size() == 0) {
-        throw std::runtime_error("Stack underflow in SQRT");
-    }
-    Value v = ctx.stack.pop();
-    if (!v.isInt()) {
-        throw std::runtime_error("SQRT requires int");
-    }
-    
-    int64_t val = v.asInt();
+    int64_t val = popInt(ctx);
+    if (val < 0) throw std::runtime_error("SQRT of negative number");
     int64_t res = static_cast<int64_t>(std::ceil(std::sqrt(val)));
     ctx.stack.push(Value::fromInt(res));
 }
 
 static void intrinsic_len(ExecutionContext& ctx) {
-    // Stub for now
-    (void)ctx;
-    std::cout << "[DEBUG] LEN called" << std::endl;
+    ArrayObject* arr = popArray(ctx);
+    ctx.stack.push(Value::fromInt(arr->length));
 }
 
 // --- Interpreter ---
@@ -54,30 +73,17 @@ void Interpreter::initIntrinsics() {
 void Interpreter::run(ExecutionContext& ctx) {
     if (!ctx.program) return;
     
-    // Find entry function (e.g., ID from header)
-    // For now, assume function 0 is entry, or use ctx.program->entryPoint
-    // We need to set up the initial context if not already done.
-    
+    // Bootstrap: Find entry point
     if (ctx.callStack.empty()) {
-        // Bootstrap: Call entry point
-        // In real VM, we might look up function by ID = entryPoint
-        // Let's assume index 0 for MVP or search.
+        const Function* entryFunc = findFunction(ctx.program, static_cast<uint16_t>(ctx.program->entryPoint));
         
-        const Function* entryFunc = nullptr;
-        for(const auto& f : ctx.program->functions) {
-            if (f.id == ctx.program->entryPoint) {
-                entryFunc = &f;
-                break;
-            }
-        }
-        
-        // If not found, try first one
+        // Fallback: Try first function if entry point not found (legacy behavior)
         if (!entryFunc && !ctx.program->functions.empty()) {
              entryFunc = &ctx.program->functions[0];
         }
 
         if (!entryFunc) {
-            throw std::runtime_error("No functions in program");
+            throw std::runtime_error("No entry function found");
         }
 
         ctx.currentFunction = entryFunc;
@@ -85,13 +91,16 @@ void Interpreter::run(ExecutionContext& ctx) {
         
         // Push initial frame
         ctx.callStack.push_back({entryFunc->id, 0, 0});
+
+        // Allocate locals for main
+        for (int i = 0; i < entryFunc->localsCount; ++i) {
+            ctx.stack.push(Value::fromInt(0));
+        }
     }
 
-    std::cout << "Interpreter: Starting execution..." << std::endl;
-
+    // Main Loop
     while (true) {
-        if (ctx.ip >= ctx.currentFunction->code.size()) {
-            // End of function code without explicit RET/HALT?
+        if (!ctx.currentFunction || ctx.ip >= ctx.currentFunction->code.size()) {
             break;
         }
 
@@ -107,7 +116,7 @@ void Interpreter::run(ExecutionContext& ctx) {
 }
 
 void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
-    // Check for intrinsics first (0x50 - 0x5F range approx)
+    // Check for intrinsics first (0x50 - 0x5F range)
     if (opcode >= 0x50 && opcode <= 0x5F) {
         IntrinsicFn fn = intrinsics[opcode];
         if (fn) {
@@ -119,38 +128,267 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
     }
 
     switch (static_cast<OpCode>(opcode)) {
+        // --- Data ---
         case OpCode::LOAD_CONST: {
-            // Read 8 bytes (i64)
-            // Warning: unaligned read handling needed for strict safety, 
-            // but x86 handles it. Let's do a safe copy.
-            if (ctx.ip + 8 > ctx.currentFunction->code.size()) throw std::runtime_error("OOB Read");
-            
-            int64_t val;
-            uint8_t* src = (uint8_t*)&ctx.currentFunction->code[ctx.ip];
-            // Little-Endian assumption matches host for now
-            std::memcpy(&val, src, 8);
-            
-            ctx.stack.push(Value::fromInt(val));
-            ctx.ip += 8;
+            ctx.stack.push(Value::fromInt(ctx.readI64()));
             break;
         }
+        case OpCode::LOAD_VAR: {
+            uint16_t idx = ctx.readU16();
+            size_t base = ctx.callStack.back().basePointer;
+            if (base + idx >= ctx.stack.size()) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
+            ctx.stack.push(ctx.stack.at(base + idx));
+            break;
+        }
+        case OpCode::STORE_VAR: {
+            uint16_t idx = ctx.readU16();
+            Value val = ctx.stack.pop();
+            size_t base = ctx.callStack.back().basePointer;
+            if (base + idx >= ctx.stack.size()) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
+            ctx.stack.at(base + idx) = val;
+            break;
+        }
+        case OpCode::POP: {
+            ctx.stack.pop();
+            break;
+        }
+
+        // --- Arithmetic ---
         case OpCode::ADD: {
-            Value b = ctx.stack.pop();
-            Value a = ctx.stack.pop();
-            // Check tags? Spec says "Tag=0 Only"
-            ctx.stack.push(Value::fromInt(a.asInt() + b.asInt()));
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a + b));
             break;
         }
-         case OpCode::SUB: {
-            Value b = ctx.stack.pop();
-            Value a = ctx.stack.pop();
-            ctx.stack.push(Value::fromInt(a.asInt() - b.asInt()));
+        case OpCode::SUB: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a - b));
             break;
         }
-        // ... Other opcodes implemented later
+        case OpCode::MUL: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a * b));
+            break;
+        }
+        case OpCode::DIV: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            if (b == 0) throw std::runtime_error("Division by zero");
+            ctx.stack.push(Value::fromInt(a / b));
+            break;
+        }
+        case OpCode::MOD: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            if (b == 0) throw std::runtime_error("Division by zero");
+            ctx.stack.push(Value::fromInt(a % b));
+            break;
+        }
+
+        // --- Comparisons ---
+        case OpCode::CMP_EQ: {
+            Value b = ctx.stack.pop();
+            Value a = ctx.stack.pop();
+            
+            // Type-aware equality: compare ints by value, references by address.
+            int64_t result = 0;
+            if (a.isInt() && b.isInt()) {
+                result = (a.asInt() == b.asInt());
+            } else if (a.isRef() && b.isRef()) {
+                // NOTE: Reference equality compares pointer addresses, not contents.
+                result = (a.asPtr() == b.asPtr());
+            } else {
+                // Different types are never equal
+                result = 0;
+            }
+            ctx.stack.push(Value::fromInt(result));
+            break;
+        }
+        case OpCode::CMP_NE: {
+            Value b = ctx.stack.pop();
+            Value a = ctx.stack.pop();
+            
+            // Type-aware inequality
+            int64_t result = 0;
+            if (a.isInt() && b.isInt()) {
+                result = (a.asInt() != b.asInt());
+            } else if (a.isRef() && b.isRef()) {
+                result = (a.asPtr() != b.asPtr());
+            } else {
+                // Different types are always not equal
+                result = 1;
+            }
+            ctx.stack.push(Value::fromInt(result));
+            break;
+        }
+        case OpCode::CMP_LT: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a < b));
+            break;
+        }
+        case OpCode::CMP_LE: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a <= b));
+            break;
+        }
+        case OpCode::CMP_GT: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a > b));
+            break;
+        }
+        case OpCode::CMP_GE: {
+            int64_t b = popInt(ctx);
+            int64_t a = popInt(ctx);
+            ctx.stack.push(Value::fromInt(a >= b));
+            break;
+        }
+
+        // --- Control Flow ---
+        case OpCode::JMP: {
+            int32_t offset = ctx.readI32();
+            // Use signed arithmetic for calculation to handle negative offsets correctly before casting back
+            int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+            
+            if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                throw std::runtime_error("Jump target out of bounds");
+            }
+            ctx.ip = static_cast<size_t>(newIp);
+            break;
+        }
+        case OpCode::JZ: {
+            int32_t offset = ctx.readI32();
+            Value cond = ctx.stack.pop();
+            if (cond.asInt() == 0) {
+                int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+                
+                if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                    throw std::runtime_error("Jump target out of bounds");
+                }
+                ctx.ip = static_cast<size_t>(newIp);
+            }
+            break;
+        }
+
+        // --- Arrays ---
+        case OpCode::NEW_ARR: {
+            int64_t size = popInt(ctx);
+            if (size < 0) throw std::runtime_error("Array size cannot be negative");
+            
+            ArrayObject* arr = ctx.heap->allocateArray(static_cast<uint32_t>(size));
+            // Initialize with zeros
+            for(auto& val : arr->data) val = Value::fromInt(0);
+            
+            ctx.stack.push(Value::fromPtr(arr));
+            break;
+        }
+
+        case OpCode::NEW_ARR_LIT: {
+            uint16_t count = ctx.readU16();
+            if (ctx.stack.size() < count) {
+                throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
+            }
+            ArrayObject* arr = ctx.heap->allocateArray(count);
+            
+            // Pop elements in reverse order (stack is LIFO)
+            for (int i = count - 1; i >= 0; --i) {
+                arr->data[i] = ctx.stack.pop();
+            }
+            
+            ctx.stack.push(Value::fromPtr(arr));
+            break;
+        }
+
+        case OpCode::GET_EL: {
+            int64_t idx = popInt(ctx);
+            ArrayObject* arr = popArray(ctx);
+            checkBounds(arr, idx);
+            ctx.stack.push(arr->data[idx]);
+            break;
+        }
+
+        case OpCode::SET_EL: {
+            Value val = ctx.stack.pop();
+            int64_t idx = popInt(ctx);
+            ArrayObject* arr = popArray(ctx);
+            checkBounds(arr, idx);
+            arr->data[idx] = val;
+            break;
+        }
+
+        case OpCode::CALL: {
+            uint16_t funcId = ctx.readU16();
+            const Function* target = findFunction(ctx.program, funcId);
+            if (!target) throw std::runtime_error("Function not found: " + std::to_string(funcId));
+
+            if (ctx.stack.size() < target->argsCount) {
+                throw std::runtime_error("Stack underflow for arguments");
+            }
+            size_t newBase = ctx.stack.size() - target->argsCount;
+
+            // Push new frame
+            ctx.callStack.push_back({
+                target->id,
+                ctx.ip,          // Return to here (instruction after CALL)
+                newBase
+            });
+
+            // Switch context
+            ctx.currentFunction = target;
+            ctx.ip = 0;
+
+            // Allocate locals (excluding args which are already on stack)
+            int localsToAlloc = target->localsCount - target->argsCount;
+            for (int i = 0; i < localsToAlloc; ++i) {
+                ctx.stack.push(Value::fromInt(0));
+            }
+            break;
+        }
+
+        case OpCode::RET: {
+            if (ctx.callStack.empty()) return;
+
+            // 1. Capture return value (if any)
+            Value retVal = Value::fromInt(0);
+            bool hasValue = false;
+            if (ctx.stack.size() > ctx.callStack.back().basePointer) {
+                retVal = ctx.stack.pop();
+                hasValue = true;
+            }
+
+            // 2. Pop frame
+            CallFrame frame = ctx.callStack.back();
+            ctx.callStack.pop_back();
+
+            // 3. Clean stack (remove locals and args)
+            ctx.stack.resize(frame.basePointer);
+
+            // 4. Push return value
+            if (hasValue) {
+                ctx.stack.push(retVal);
+            }
+
+            // 5. Restore context
+            if (ctx.callStack.empty()) {
+                ctx.currentFunction = nullptr; // Stop execution
+            } else {
+                const CallFrame& caller = ctx.callStack.back();
+                ctx.currentFunction = findFunction(ctx.program, caller.funcId);
+                ctx.ip = frame.returnIp;
+            }
+            break;
+        }
+
         default:
-            std::cerr << "Unimplemented OpCode: " << std::hex << (int)opcode << std::dec << std::endl;
-            break;
+            throw std::runtime_error("Unimplemented OpCode: " + std::to_string(static_cast<int>(opcode)));
     }
 }
 

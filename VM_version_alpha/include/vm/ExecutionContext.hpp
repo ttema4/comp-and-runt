@@ -3,6 +3,8 @@
 #include "memory/Heap.hpp"
 #include "loader/BytecodeLoader.hpp"
 #include <vector>
+#include <stdexcept>
+#include <type_traits>
 
 namespace VM {
 
@@ -23,10 +25,7 @@ struct ExecutionContext {
     std::vector<CallFrame> callStack;
 
     // Registers
-    size_t ip = 0; // Instruction Pointer (absolute offset in current function code? Or global?)
-                   // NOTE: Spec says "offset is signed i32".
-                   // Let's store IP as index into current function's code for simplicity first,
-                   // or simplify by having a pointer to current code buffer.
+    size_t ip = 0; // Instruction Pointer (index into current function's code)
     
     // Memory
     Heap* heap = nullptr; // Shared heap reference
@@ -35,10 +34,34 @@ struct ExecutionContext {
     const Program* program = nullptr;
     const Function* currentFunction = nullptr;
 
-    ExecutionContext(Heap* h, const Program* p) : heap(h), program(p) {
-        if (p && !p->functions.empty()) {
-            // Default to entry point function if possible, or wait for init
+    ExecutionContext(Heap* h, const Program* p) : heap(h), program(p) {}
+
+    // --- Bytecode Reading Helpers ---
+
+    uint8_t readU8()   { return read<uint8_t>(); }
+    uint16_t readU16() { return read<uint16_t>(); }
+    int32_t readI32()  { return read<int32_t>(); }
+    int64_t readI64()  { return read<int64_t>(); }
+
+private:
+    template <typename T>
+    T read() {
+        static_assert(std::is_integral<T>::value, "T must be an integral type");
+        
+        if (!currentFunction || ip + sizeof(T) > currentFunction->code.size()) {
+             throw std::runtime_error("Instruction Pointer Out of Bounds");
         }
+
+        using U = typename std::make_unsigned<T>::type;
+        U result = 0;
+        
+        // Read bytes in Little-Endian order
+        for (size_t i = 0; i < sizeof(T); ++i) {
+            result |= static_cast<U>(currentFunction->code[ip + i]) << (i * 8);
+        }
+
+        ip += sizeof(T);
+        return static_cast<T>(result);
     }
 };
 

@@ -19,7 +19,7 @@
 0030: LOAD_VAR 0            ; result
 0033: LEN                   ; len(result)
 0034: CMP_LT                ; i < len
-0035: JZ +20                ; Break -> HALT (Addr 60)
+0035: JZ +29                ; Break -> HALT (Addr 69)
 
 0040: LOAD_VAR 0            ; result
 0043: LOAD_VAR 1            ; i
@@ -54,7 +54,7 @@
 0029: LOAD_VAR 2            ; i
 0032: LOAD_VAR 0            ; n
 0035: CMP_LT                ; i < n
-0036: JZ +26                ; Break -> Manual Set (Addr 67)
+0036: JZ +37                ; Break -> Manual Set (Addr 78)
 
 0041: LOAD_VAR 1            ; isPrime
 0044: LOAD_VAR 2            ; i
@@ -87,14 +87,14 @@
 0137: LOAD_VAR 0            ; n
 0140: SQRT                  ; sqrt(n)
 0141: CMP_LE                ; i <= ...
-0142: JZ +90                ; Break -> Count Loop (Addr 237)
+0142: JZ +96                ; Break -> Count Loop (Addr 249)
 
 0147: LOAD_VAR 1            ; isPrime
 0150: LOAD_VAR 2            ; i
 0153: GET_EL                ;
 0154: LOAD_CONST 1          ; true
 0163: CMP_EQ                ;
-0164: JZ +59                ; Skip -> Inc Outer (Addr 228)
+0164: JZ +53                ; Skip -> Inc Outer (Addr 228)
 
 ; --- INNER LOOP ---
 0169: LOAD_VAR 2            ; i
@@ -106,7 +106,7 @@
 0179: LOAD_VAR 3            ; j
 0182: LOAD_VAR 0            ; n
 0185: CMP_LT                ; j < n
-0186: JZ +37                ; Break Inner -> Inc Outer (Addr 228)
+0186: JZ +31                ; Break Inner -> Inc Outer (Addr 228)
 
 0191: LOAD_VAR 1            ; isPrime
 0194: LOAD_VAR 3            ; j
@@ -124,7 +124,7 @@
 0231: LOAD_CONST 1          ;
 0240: ADD                   ;
 0241: STORE_VAR 2           ; i++
-0244: JMP -115              ; Jump to OUTER_LOOP
+0244: JMP -109              ; Jump to OUTER_LOOP
 
 ; --- COUNT PRIMES ---
 0249: LOAD_CONST 0          ; ans_size = 0
@@ -136,14 +136,14 @@
 0273: LOAD_VAR 2            ; i
 0276: LOAD_VAR 0            ; n
 0279: CMP_LE                ; i <= n
-0280: JZ +45                ; Break -> Alloc (Addr 330)
+0280: JZ +59                ; Break -> Alloc (Addr 344)
 
 0285: LOAD_VAR 1            ; isPrime
 0288: LOAD_VAR 2            ; i
 0291: GET_EL                ;
 0292: LOAD_CONST 1          ;
 0301: CMP_EQ                ;
-0302: JZ +14                ; Skip -> Inc Count (Addr 321)
+0302: JZ +16                ; Skip -> Inc Count (Addr 323)
 
 0307: LOAD_VAR 4            ; ans_size
 0310: LOAD_CONST 1          ;
@@ -171,14 +171,14 @@
 0375: LOAD_VAR 2            ; i
 0378: LOAD_VAR 0            ; n
 0381: CMP_LT                ; i < n
-0382: JZ +71                ; Break -> Ret (Addr 458)
+0382: JZ +69                ; Break -> Ret (Addr 470)
 
 0387: LOAD_VAR 1            ; isPrime
 0390: LOAD_VAR 2            ; i
 0393: GET_EL                ;
 0394: LOAD_CONST 1          ;
 0403: CMP_EQ                ;
-0404: JZ +40                ; Skip -> Inc Final (Addr 449)
+0404: JZ +26                ; Skip -> Inc Final (Addr 449)
 
 0409: LOAD_VAR 6            ; primes
 0412: LOAD_VAR 5            ; idx
@@ -194,7 +194,7 @@
 0452: LOAD_CONST 1          ;
 0461: ADD                   ;
 0462: STORE_VAR 2           ; i++
-0465: JMP -95               ; Jump to FILL_FINAL
+0465: JMP -81               ; Jump to FILL_FINAL
 
 ; --- RETURN ---
 0470: LOAD_VAR 6            ; primes

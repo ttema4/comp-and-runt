@@ -34,7 +34,7 @@
 0104: LOAD_VAR 2            ; i
 0107: LOAD_VAR 0            ; size
 0110: CMP_LT                ; i < size
-0111: JZ +20                ; Jump to HALT (Addr 136)
+0111: JZ +29                ; Jump to HALT (Addr 145)
 
 ; Body
 0116: LOAD_VAR 1            ; arr
