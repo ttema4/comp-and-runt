@@ -43,11 +43,11 @@ void GarbageCollector::run(Heap& heap, Stack& stack, bool verbose) {
     }
 
     // --- PHASE 2: SWEEP ---
-    // heap.sweep(); // TODO: Implement in next step
+    size_t freed = heap.sweep();
     
-    // For now, let's just log that we are done
     if (verbose) {
-        std::cout << "[GC] --- End (Sweep pending implementation) ---\n";
+        std::cout << "[GC] Sweep finished. Freed " << freed << " objects.\n";
+        std::cout << "[GC] --- End (New Heap Size: " << heap.getObjectCount() << ") ---\n";
     }
 }
 

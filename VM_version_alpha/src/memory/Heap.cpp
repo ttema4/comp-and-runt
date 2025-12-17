@@ -1,4 +1,5 @@
 #include "memory/Heap.hpp"
+#include <algorithm>
 
 namespace VM {
 
@@ -15,9 +16,25 @@ ArrayObject* Heap::allocateArray(uint32_t length) {
     return arr;
 }
 
-void Heap::collectGarbage(const std::vector<Value*>& roots) {
-    // Stub
-    (void)roots;
+size_t Heap::sweep() {
+    size_t initialSize = objects.size();
+
+    // Use erase-remove idiom
+    auto it = std::remove_if(objects.begin(), objects.end(), [](HeapObject* obj) {
+        if (!obj->marked) {
+            // Unmarked object: it is garbage
+            delete obj;
+            return true; // Remove from vector
+        } else {
+            // Marked object: keep it, but reset mark for next GC cycle
+            obj->marked = false;
+            return false; // Keep in vector
+        }
+    });
+
+    objects.erase(it, objects.end());
+
+    return initialSize - objects.size();
 }
 
 size_t Heap::getObjectCount() const {

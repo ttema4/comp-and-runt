@@ -40,13 +40,15 @@ public:
     ArrayObject* allocateArray(uint32_t length);
 
     // GC Interface
-    void collectGarbage(const std::vector<Value*>& roots);
+    // Returns number of freed objects
+    size_t sweep();
     
     // Debug/Stats
     size_t getObjectCount() const;
 
 private:
     std::vector<HeapObject*> objects;
+    friend class GarbageCollector;
 };
 
 } // namespace VM
