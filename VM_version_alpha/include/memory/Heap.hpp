@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <cstdint>
+#include <functional>
 #include "common/Types.hpp"
 
 namespace VM {
@@ -9,6 +10,9 @@ namespace VM {
 struct HeapObject {
     bool marked = false;
     virtual ~HeapObject() = default;
+
+    // Traverse children references
+    virtual void scan(std::function<void(HeapObject*)> marker) {}
 };
 
 // Array object: stores Values
@@ -17,6 +21,14 @@ struct ArrayObject : public HeapObject {
     std::vector<Value> data;
 
     ArrayObject(uint32_t len) : length(len), data(len) {}
+
+    void scan(std::function<void(HeapObject*)> marker) override {
+        for (const auto& val : data) {
+            if (val.isRef()) {
+                marker(val.asPtr());
+            }
+        }
+    }
 };
 
 class Heap {
