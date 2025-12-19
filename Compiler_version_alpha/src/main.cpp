@@ -42,6 +42,8 @@ namespace Compiler {
             case Compiler::OP_ASSIGN: return "=";
             case Compiler::OP_EQ: return "==";
             case Compiler::OP_NE: return "!=";
+            case Compiler::OP_LAND: return "&&";
+            case Compiler::OP_LOR: return "||";
             case Compiler::OP_LT: return "<";
             case Compiler::OP_GT: return ">";
             case Compiler::OP_LE: return "<=";
@@ -196,7 +198,7 @@ namespace Compiler {
 
 int main(int argc, char *argv[]) {
     if (argc < 2) {
-        std::cout << "Usage: ./ооcomp <path_to_file.txt>" << std::endl;
+        std::cout << "Usage: ./comp <path_to_file.txt>" << std::endl;
         return 1;
     }
 
@@ -224,12 +226,10 @@ int main(int argc, char *argv[]) {
 
     std::cout << "Successfully collected " << tokenList.size() << " tokens." << std::endl;
 
-    // Parse the source code - используем тот же токенизатор
+    // Parse the source code
     std::cout << "\n--- Parsing ---" << std::endl;
     try {
-        // Создаем новый токенизатор для парсера (или можно переиспользовать tokenList)
-        Compiler::Tokenizer parserTokenizer(sourceCode.c_str());
-        Compiler::Parser parser(parserTokenizer);
+        Compiler::Parser parser(tokenizer);
         std::unique_ptr<Compiler::Program> program = parser.parse();
 
         std::cout << "\n--- AST Tree ---" << std::endl;
