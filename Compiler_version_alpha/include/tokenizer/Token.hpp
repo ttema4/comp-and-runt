@@ -26,6 +26,8 @@ namespace Compiler {
         OP_GT, // >
         OP_LE, // <=
         OP_GE, // >=
+        OP_LAND, // &&
+        OP_LOR,  // ||
 
         // symbols
         LPAREN, // (

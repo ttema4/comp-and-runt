@@ -126,7 +126,27 @@ namespace Compiler {
                 break;
             case '%': token.type = OP_MOD;
                 break;
+            case '&':
+                if (peek() == '&') {
+                    // check for equality logical and &&
+                    advance();
+                    token.type = OP_LAND;
+                    token.text = "&&";
+                } else {
+                    token.type = TOKEN_UNKNOWN;
+                }
+                break;
 
+            case '|':
+                if (peek() == '|') {
+                    // check for equality logical or ||
+                    advance();
+                    token.type = OP_LOR;
+                    token.text = "||";
+                } else {
+                    token.type = TOKEN_UNKNOWN;
+                }
+                break;
             case '=':
                 if (peek() == '=') {
                     // check for equality ==
