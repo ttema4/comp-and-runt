@@ -124,28 +124,37 @@ std::unique_ptr<Expression> Parser::parseAssignment() {
 
 std::unique_ptr<Expression> Parser::parseLogicalOr() {
     std::unique_ptr<Expression> expr = parseLogicalAnd();
-    
+
     // Left associativity: a || b || c means ((a || b) || c)
     while (true) {
-        // Note: Language doesn't have || operator in examples, but we'll support it for completeness
-        // Since there's no || token, we skip this for now
-        // In a real implementation, you'd check for OP_LOGICAL_OR here
-        break;
+        if (match(OP_LOR)) {
+            Token opToken = tokens[current - 1];
+            std::unique_ptr<Expression> right = parseLogicalAnd();
+            expr = std::make_unique<BinaryExpr>(opToken.line, opToken.type,
+                                               std::move(expr), std::move(right));
+        } else {
+            break;
+        }
     }
-    
+
     return expr;
 }
 
 std::unique_ptr<Expression> Parser::parseLogicalAnd() {
     std::unique_ptr<Expression> expr = parseEquality();
-    
+
     // Left associativity: a && b && c means ((a && b) && c)
     while (true) {
-        // Note: Language doesn't have && operator in examples, but we'll support it for completeness
-        // Since there's no && token, we skip this for now
-        break;
+        if (match(OP_LAND)) {
+            Token opToken = tokens[current - 1];
+            std::unique_ptr<Expression> right = parseEquality();
+            expr = std::make_unique<BinaryExpr>(opToken.line, opToken.type,
+                                               std::move(expr), std::move(right));
+        } else {
+            break;
+        }
     }
-    
+
     return expr;
 }
 
@@ -272,7 +281,7 @@ std::unique_ptr<Expression> Parser::parsePostfix() {
         } else if (match(LPAREN)) {
             // Function call: expr(args)
             Token parenToken = tokens[current - 1];
-            
+
             // Try to get function name from expr if it's a variable
             std::string funcName;
             if (auto* varExpr = dynamic_cast<VarExpr*>(expr.get())) {

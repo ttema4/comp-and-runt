@@ -116,19 +116,19 @@ private:
      * Assignment has right associativity: a = b = c means a = (b = c)
      */
     std::unique_ptr<Expression> parseAssignment();
-    
+
     /**
      * Parses a logical OR expression (||).
      * Left associative: a || b || c means ((a || b) || c)
      */
     std::unique_ptr<Expression> parseLogicalOr();
-    
+
     /**
      * Parses a logical AND expression (&&).
      * Left associative: a && b && c means ((a && b) && c)
      */
     std::unique_ptr<Expression> parseLogicalAnd();
-    
+
     /**
      * Parses equality expressions (==, !=).
      * Left associative: a == b != c means ((a == b) != c)
@@ -154,8 +154,7 @@ private:
     std::unique_ptr<Expression> parseMultiplicative();
     
     /**
-     * Parses unary expressions (-, !).
-     * Right associative: - -x means -(-x)
+     * Parses unary expressions.
      */
     std::unique_ptr<Expression> parseUnary();
     
