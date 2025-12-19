@@ -1,6 +1,7 @@
 #include "parser/Parser.hpp"
 #include <stdexcept>
 #include <sstream>
+#include <iostream>
 
 namespace Compiler {
 
@@ -95,6 +96,32 @@ std::unique_ptr<Type> Parser::parseType() {
         isArray = true;
     }
     
+    return std::make_unique<Type>(typeToken.line, baseType, isArray);
+}
+
+    std::unique_ptr<Type> Parser::parseArrayType() {
+    Token typeToken = peek();
+    TokenType baseType;
+
+    // Parse base type keyword
+    if (match(KW_INT)) {
+        baseType = KW_INT;
+    } else if (match(KW_LONG)) {
+        baseType = KW_LONG;
+    } else if (match(KW_BOOL)) {
+        baseType = KW_BOOL;
+    } else if (match(KW_VOID)) {
+        baseType = KW_VOID;
+    } else {
+        error("Expected type (int, long, bool, or void)");
+        return nullptr;
+    }
+
+    bool isArray = false;
+    if (match(LBRACKET)) {
+        isArray = true;
+    }
+
     return std::make_unique<Type>(typeToken.line, baseType, isArray);
 }
 
@@ -260,7 +287,6 @@ std::unique_ptr<Expression> Parser::parseUnary() {
         std::unique_ptr<Expression> operand = parseUnary();
         return std::make_unique<UnaryExpr>(opToken.line, OP_MINUS, std::move(operand));
     }
-    // Note: Language doesn't have ! operator in examples, but we could add it
     
     return parsePostfix();
 }
@@ -384,10 +410,9 @@ std::unique_ptr<NewArrayExpr> Parser::parseNewArray() {
     Token newToken = tokens[current - 1];
     
     // Parse element type
-    std::unique_ptr<Type> elementType = parseType();
+    std::unique_ptr<Type> elementType = parseArrayType();
     
     // Parse size expression in brackets
-    expect(LBRACKET, "Expected '[' after type in new array expression");
     std::unique_ptr<Expression> size = parseExpression();
     expect(RBRACKET, "Expected ']' after size in new array expression");
     
@@ -622,7 +647,8 @@ std::unique_ptr<Program> Parser::parse() {
             token.type == KW_BOOL || token.type == KW_VOID) {
             // Check if next token is identifier and then '(' (function)
             // vs identifier and then ';' or '=' (variable declaration)
-            if (peek(1).type == TOKEN_IDENTIFIER && peek(2).type == LPAREN) {
+            if ((peek(1).type == TOKEN_IDENTIFIER && peek(2).type == LPAREN) ||
+                (peek(3).type == TOKEN_IDENTIFIER && peek(4).type == LPAREN) ) {
                 program->functions.push_back(parseFunction());
             } else {
                 // Top-level variable declaration or statement
