@@ -183,8 +183,11 @@ private:
      * Parses a type specification (int, long, bool, void, or array types).
      */
     std::unique_ptr<Type> parseType();
-    
-    // Statement parsing methods
+
+    /**
+    * Parses a type specification (int, long, bool, void, or array types).
+    */
+    std::unique_ptr<Type> parseArrayType();
     
     /**
      * Parses a block statement { statements... }.
