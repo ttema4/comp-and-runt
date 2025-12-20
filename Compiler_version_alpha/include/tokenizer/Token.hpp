@@ -9,7 +9,7 @@ namespace Compiler {
         TOKEN_INT_LITERAL, // integer number
 
         // keywords
-        KW_VOID, KW_INT, KW_LONG, KW_BOOL,
+        KW_VOID, KW_INT, KW_LONG, KW_BOOL, KW_ANY,
         KW_IF, KW_ELSE, KW_WHILE, KW_FOR, KW_RETURN,
         KW_NEW, KW_TRUE, KW_FALSE,
 

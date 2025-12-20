@@ -16,7 +16,7 @@ namespace Compiler {
     Symbol* Scope::resolve(const std::string& name) {
         auto it = symbols.find(name);
         if (it != symbols.end()) {
-            return &it->second;
+            return new Symbol(it->second);
         }
         if (parent) {
             return parent->resolve(name);

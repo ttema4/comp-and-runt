@@ -14,8 +14,9 @@ namespace Compiler {
     }
 
     void SemanticAnalyzer::analyze(Program *program) {
-        Scope globalScope(nullptr);
-        currentScope = &globalScope;
+        scopeStorage.push_back(std::make_unique<Scope>(nullptr));
+        currentScope = scopeStorage.back().get();
+
 
         // Register builtin functions like print()
         registerBuiltins();
@@ -31,8 +32,10 @@ namespace Compiler {
         // Analyze functions
         for (const auto &func: program->functions) {
             currentFunctionReturnType = func->returnType.get();
-            Scope functionScope(currentScope);
-            currentScope = &functionScope;
+            // function scope
+            scopeStorage.push_back(std::make_unique<Scope>(currentScope));
+            currentScope = scopeStorage.back().get();
+
 
             for (const auto &param: func->parameters) {
                 Symbol paramSym(param->name, param->type.get());
@@ -41,8 +44,9 @@ namespace Compiler {
                 }
             }
 
-            analyzeBlock(func->body.get());
-            currentScope = currentScope->getParent();
+            // block
+            scopeStorage.push_back(std::make_unique<Scope>(currentScope));
+            currentScope = scopeStorage.back().get();
         }
 
         // Analyze top-level statements
@@ -52,8 +56,8 @@ namespace Compiler {
     }
 
     void SemanticAnalyzer::analyzeBlock(BlockStmt *block) {
-        Scope localScope(currentScope);
-        currentScope = &localScope;
+        scopeStorage.push_back(std::make_unique<Scope>(currentScope));
+        currentScope = scopeStorage.back().get();
 
         for (const auto &stmt: block->statements) {
             analyzeStatement(stmt.get());
@@ -75,6 +79,11 @@ namespace Compiler {
 
             if (var->initializer) {
                 analyzeExpression(var->initializer.get());
+                Type *initType = analyzeExpression(var->initializer.get());
+                auto varType = var->type.get();
+                if (!varType->isArray() && !canAssign(var->type.get(), initType)) {
+                    error(var->line, "Type mismatch in variable initializer");
+                }
             }
             return;
         }
@@ -124,8 +133,10 @@ namespace Compiler {
         }
 
         if (auto *forStmt = dynamic_cast<ForStmt *>(stmt)) {
-            Scope loopScope(currentScope);
-            currentScope = &loopScope;
+            //loop scope
+            scopeStorage.push_back(std::make_unique<Scope>(currentScope));
+            currentScope = scopeStorage.back().get();
+
 
             if (forStmt->init) analyzeStatement(forStmt->init.get());
             if (forStmt->condition) analyzeExpression(forStmt->condition.get());
@@ -157,16 +168,22 @@ namespace Compiler {
                 error(expr->line, "Argument count mismatch in call to " + call->name);
             }
 
-            for (const auto &argument: call->arguments) {
-                analyzeExpression(argument.get());
+            for (std::size_t i = 0; i < call->arguments.size(); ++i) {
+                Type *argType = analyzeExpression(call->arguments[i].get());
+                // Retrieve the corresponding parameter type and check compatibility
+                Type *paramType = func->parameters[i]->type.get();
+                if (!canAssign(paramType, argType) && paramType->getBaseType() != KW_ANY) {
+                    error(expr->line, "Type mismatch for argument " + std::to_string(i + 1) +
+                                      " in call to " + call->name);
+                }
             }
 
             return func->returnType.get();
         }
 
-        if (auto* arr = dynamic_cast<ArrayAccessExpr*>(expr)) {
-            Type* arrayType = analyzeExpression(arr->array.get());
-            Type* indexType = analyzeExpression(arr->index.get());
+        if (auto *arr = dynamic_cast<ArrayAccessExpr *>(expr)) {
+            Type *arrayType = analyzeExpression(arr->array.get());
+            Type *indexType = analyzeExpression(arr->index.get());
 
             if (!arrayType || !arrayType->isArray()) {
                 error(expr->line, "Attempt to index a non-array value");
@@ -176,8 +193,6 @@ namespace Compiler {
                 error(expr->line, "Array index must be of type int");
             }
 
-            // Result type is the element type
-            // return arrayType->getElementType();
             return arrayType;
         }
 
@@ -197,14 +212,25 @@ namespace Compiler {
             return unifyBinaryTypes(left, right, expr->line);
         }
 
-        if (auto *lit = dynamic_cast<IntLiteralExpr *>(expr)) {
-            static Type intType(0, KW_INT);
-            return &intType;
+        if (auto* na = dynamic_cast<NewArrayExpr*>(expr)) {
+            Type* sizeType = analyzeExpression(na->size.get());
+
+            if (sizeType->getBaseType() != KW_INT || sizeType->isArray()) {
+                error(expr->line, "Array size must be int");
+            }
+
+            Type* arrayType = new Type(*na->elementType);
+            arrayType->isArrayType = true;
+            return arrayType;
         }
 
-        if (auto *bl = dynamic_cast<BoolLiteralExpr *>(expr)) {
-            static Type boolType(0, KW_BOOL);
-            return &boolType;
+        if (dynamic_cast<IntLiteralExpr *>(expr)) {
+            static const Type intType(0, KW_INT);
+            return const_cast<Type *>(&intType);
+        }
+        if (dynamic_cast<BoolLiteralExpr *>(expr)) {
+            static const Type boolType(0, KW_BOOL);
+            return const_cast<Type *>(&boolType);
         }
 
         return nullptr;
@@ -218,7 +244,7 @@ namespace Compiler {
         auto printReturnType = std::make_unique<Type>(0, KW_VOID);
         auto printFunc = std::make_unique<FunctionDecl>(0, std::move(printReturnType), "print");
 
-        auto paramType = std::make_unique<Type>(0, KW_LONG);
+        auto paramType = std::make_unique<Type>(0, KW_ANY);
         printFunc->parameters.push_back(
             std::make_unique<Parameter>(0, std::move(paramType), "value")
         );
@@ -233,21 +259,21 @@ namespace Compiler {
 
         currentScope->define(printSymbol);
 
-        printFunc.release();
+        builtinFunctions.push_back(std::move(printFunc));
 
         //int len(any[])
         auto lenReturnType = std::make_unique<Type>(0, KW_INT);
         auto lenFunc = std::make_unique<FunctionDecl>(0, std::move(lenReturnType), "len");
 
-        paramType = std::make_unique<Type>(0, KW_INT);
-        paramType->isArrayType = 1; // int[]
+        paramType = std::make_unique<Type>(0, KW_ANY);
+        paramType->isArrayType = true;
         lenFunc->parameters.push_back(
             std::make_unique<Parameter>(0, std::move(paramType), "array")
         );
 
         Symbol lenSymbol("len", lenFunc->returnType.get(), true, lenFunc.get());
         currentScope->define(lenSymbol);
-        lenFunc.release();
+        builtinFunctions.push_back(std::move(lenFunc));
 
         // int sqrt_upper(int) or long sqrt_upper(long)
         auto sqrtReturnType = std::make_unique<Type>(0, KW_LONG);
@@ -260,10 +286,15 @@ namespace Compiler {
 
         Symbol sqrtSymbol("sqrt_upper", sqrtFunc->returnType.get(), true, sqrtFunc.get());
         currentScope->define(sqrtSymbol);
-        sqrtFunc.release();
+        builtinFunctions.push_back(std::move(sqrtFunc));
     }
 
     bool SemanticAnalyzer::canAssign(Type *target, Type *value) {
+        // Array compatibility
+        if (target->isArray() != value->isArray()) {
+            return false;
+        }
+
         // Same type → OK
         if (target->getBaseType() == value->getBaseType()) {
             return true;
@@ -280,6 +311,11 @@ namespace Compiler {
     }
 
     Type *SemanticAnalyzer::unifyBinaryTypes(Type *left, Type *right, int line) {
+
+        if (left->isArray() || right->isArray()) {
+            error(line, "Invalid binary operation on array type");
+        }
+
         TokenType l = left->getBaseType();
         TokenType r = right->getBaseType();
 

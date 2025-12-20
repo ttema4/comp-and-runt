@@ -19,16 +19,19 @@ namespace Compiler {
     private:
         Scope* currentScope;
         Type* currentFunctionReturnType;
+        std::vector<std::unique_ptr<FunctionDecl>> builtinFunctions;
+        std::vector<std::unique_ptr<Scope>> scopeStorage;
 
-        void error(int line, const std::string& message);
+        static void error(int line, const std::string& message);
 
         // Visiting helpers
         void registerBuiltins();
         Type* analyzeExpression(Expression* expr);
         void analyzeStatement(Statement* stmt);
         void analyzeBlock(BlockStmt* block);
-        bool canAssign(Type* target, Type* value);
-        Type* unifyBinaryTypes(Type* left, Type* right, int line);
+
+        static bool canAssign(Type* target, Type* value);
+        static Type* unifyBinaryTypes(Type* left, Type* right, int line);
 
     public:
         SemanticAnalyzer();
