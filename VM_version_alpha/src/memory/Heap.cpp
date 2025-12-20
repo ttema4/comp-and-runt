@@ -1,5 +1,8 @@
 #include "memory/Heap.hpp"
+#include "memory/GC.hpp"
+#include "vm/Stack.hpp"
 #include <algorithm>
+#include <iostream>
 
 namespace VM {
 
@@ -10,7 +13,18 @@ Heap::~Heap() {
     }
 }
 
-ArrayObject* Heap::allocateArray(uint32_t length) {
+ArrayObject* Heap::allocateArray(uint32_t length, Stack& stack) {
+    // GC Trigger Threshold
+    // For testing purposes, we use a very small limit (10 objects).
+    // In production, this would be much higher (e.g., based on bytes allocated).
+    const size_t GC_THRESHOLD = 10;
+
+    if (objects.size() >= GC_THRESHOLD) {
+        // Trigger GC!
+        // We enable verbose logs to see it working.
+        GarbageCollector::run(*this, stack, true); 
+    }
+
     ArrayObject* arr = new ArrayObject(length);
     objects.push_back(arr);
     return arr;

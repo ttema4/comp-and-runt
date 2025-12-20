@@ -283,7 +283,7 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
             int64_t size = popInt(ctx);
             if (size < 0) throw std::runtime_error("Array size cannot be negative");
             
-            ArrayObject* arr = ctx.heap->allocateArray(static_cast<uint32_t>(size));
+            ArrayObject* arr = ctx.heap->allocateArray(static_cast<uint32_t>(size), ctx.stack);
             // Initialize with zeros
             for(auto& val : arr->data) val = Value::fromInt(0);
             
@@ -296,7 +296,7 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
             if (ctx.stack.size() < count) {
                 throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
             }
-            ArrayObject* arr = ctx.heap->allocateArray(count);
+            ArrayObject* arr = ctx.heap->allocateArray(count, ctx.stack);
             
             // Pop elements in reverse order (stack is LIFO)
             for (int i = count - 1; i >= 0; --i) {

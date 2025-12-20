@@ -6,6 +6,8 @@
 
 namespace VM {
 
+class Stack; // Forward declaration
+
 // Base class for all objects in Heap
 struct HeapObject {
     bool marked = false;
@@ -37,7 +39,7 @@ public:
     ~Heap();
 
     // Allocation
-    ArrayObject* allocateArray(uint32_t length);
+    ArrayObject* allocateArray(uint32_t length, Stack& stack);
 
     // GC Interface
     // Returns number of freed objects

@@ -17,12 +17,15 @@ add_executable(vm src/main.cpp ${SOURCES})
 
 # --- Tests ---
 add_executable(vm_tests tests/basic_test.cpp ${SOURCES})
+add_executable(vm_gc_test tests/gc_test.cpp ${SOURCES})
 
 # Compiler warnings
 if(MSVC)
     target_compile_options(vm PRIVATE /W4)
     target_compile_options(vm_tests PRIVATE /W4)
+    target_compile_options(vm_gc_test PRIVATE /W4)
 else()
     target_compile_options(vm PRIVATE -Wall -Wextra -pedantic)
     target_compile_options(vm_tests PRIVATE -Wall -Wextra -pedantic)
+    target_compile_options(vm_gc_test PRIVATE -Wall -Wextra -pedantic)
 endif()
