@@ -6,6 +6,7 @@
 #include "tokenizer/Tokenizer.hpp"
 #include "parser/Parser.hpp"
 #include "parser/AST.hpp"
+#include "semantic/SemanticAnalyzer.hpp"
 
 namespace Compiler {
     // function to read file content
@@ -42,8 +43,6 @@ namespace Compiler {
             case Compiler::OP_ASSIGN: return "=";
             case Compiler::OP_EQ: return "==";
             case Compiler::OP_NE: return "!=";
-            case Compiler::OP_LAND: return "&&";
-            case Compiler::OP_LOR: return "||";
             case Compiler::OP_LT: return "<";
             case Compiler::OP_GT: return ">";
             case Compiler::OP_LE: return "<=";
@@ -229,13 +228,19 @@ int main(int argc, char *argv[]) {
     // Parse the source code
     std::cout << "\n--- Parsing ---" << std::endl;
     try {
-        Compiler::Parser parser(tokenizer);
+        Compiler::Tokenizer parserTokenizer(sourceCode.c_str());
+        Compiler::Parser parser(parserTokenizer);
         std::unique_ptr<Compiler::Program> program = parser.parse();
 
         std::cout << "\n--- AST Tree ---" << std::endl;
         Compiler::printAST(program.get());
-
         std::cout << "\nParsing completed successfully!" << std::endl;
+
+        std::cout << "\n--- Semantic analysis ---" << std::endl;
+        Compiler::SemanticAnalyzer semanticAnalyzer;
+        semanticAnalyzer.analyze(program.get());
+
+        std::cout << "Semantic analysis completed successfully!" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "Parse error: " << e.what() << std::endl;
         return 1;

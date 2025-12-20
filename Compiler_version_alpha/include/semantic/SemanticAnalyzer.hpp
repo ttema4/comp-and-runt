@@ -23,9 +23,12 @@ namespace Compiler {
         void error(int line, const std::string& message);
 
         // Visiting helpers
+        void registerBuiltins();
         Type* analyzeExpression(Expression* expr);
         void analyzeStatement(Statement* stmt);
         void analyzeBlock(BlockStmt* block);
+        bool canAssign(Type* target, Type* value);
+        Type* unifyBinaryTypes(Type* left, Type* right, int line);
 
     public:
         SemanticAnalyzer();
