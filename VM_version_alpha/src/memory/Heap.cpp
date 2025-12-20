@@ -14,15 +14,22 @@ Heap::~Heap() {
 }
 
 ArrayObject* Heap::allocateArray(uint32_t length, Stack& stack) {
-    // GC Trigger Threshold
-    // For testing purposes, we use a very small limit (10 objects).
-    // In production, this would be much higher (e.g., based on bytes allocated).
-    const size_t GC_THRESHOLD = 10;
-
-    if (objects.size() >= GC_THRESHOLD) {
-        // Trigger GC!
-        // We enable verbose logs to see it working.
-        GarbageCollector::run(*this, stack, true); 
+    // Check Threshold
+    if (objects.size() >= gcThreshold) {
+        // Trigger GC
+        GarbageCollector::run(*this, stack, gcVerbose);
+        
+        // Adaptive Threshold Logic:
+        // If after GC we are still very full (e.g. > 75% of threshold), 
+        // it means we have a lot of live objects. Increase threshold to avoid thrashing.
+        if (objects.size() > gcThreshold * 0.75) {
+            size_t oldThreshold = gcThreshold;
+            gcThreshold = objects.size() * 2 + 10; 
+            if (gcVerbose) {
+                 std::cout << "[Heap] High memory pressure. Threshold increased from " 
+                           << oldThreshold << " to " << gcThreshold << "\n";
+            }
+        }
     }
 
     ArrayObject* arr = new ArrayObject(length);

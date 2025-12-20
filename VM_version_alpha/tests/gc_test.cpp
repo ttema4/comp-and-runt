@@ -27,10 +27,10 @@ void test_gc_stress() {
     // We want to create MANY arrays.
     // Threshold is 10. Let's create 50.
     // Loop:
-    //   NEW_ARR 100
+    //   NEW_ARR 5
     //   POP (Forget it immediately)
     // End Loop
-    // Finally: Check Heap Size. It should be small (<= 10 + safety margin), not 50.
+    // Finally: Check Heap Size. It should be small (around threshold + margin).
 
     Function func;
     func.id = 0;
@@ -41,7 +41,7 @@ void test_gc_stress() {
     func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 0);
     func.code.push_back((uint8_t)OpCode::STORE_VAR); emit16(func.code, 0);
 
-    // Loop Start (Offset: 14)
+    // Loop Start
     size_t loopStart = func.code.size();
     
     // Check if i < 50
@@ -91,18 +91,23 @@ void test_gc_stress() {
     prog.functions.push_back(func);
 
     Heap heap;
+    // Configure Heap for Testing
+    heap.gcThreshold = 10;
+    heap.gcVerbose = true;
+
     ExecutionContext ctx(&heap, &prog);
     Interpreter interpreter;
 
-    std::cout << "\n[Test] Running GC Stress Loop (50 allocations, Threshold=10)...\n";
+    std::cout << "\n[Test] Running GC Stress Loop (50 allocations, Threshold=10)..." << std::endl;
     interpreter.run(ctx);
 
     size_t finalCount = heap.getObjectCount();
     std::cout << "[Test] Final Heap Object Count: " << finalCount << std::endl;
 
-    // If GC works, we should have very few objects left (maybe 0 or 1 depending on implementation detail of when sweep runs).
-    // Definitely not 50.
-    assert(finalCount < 20); 
+    // With a threshold of 10, we expect GC to run frequently and keep the count low.
+    // It might go slightly above 10 (e.g. 11) before the next GC triggers.
+    // So 12 is a safe strict upper bound.
+    assert(finalCount <= 12); 
     
     std::cout << "PASSED" << std::endl;
 }

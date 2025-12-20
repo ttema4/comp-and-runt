@@ -31,7 +31,7 @@ void GarbageCollector::run(Heap& heap, Stack& stack, bool verbose) {
 
     // --- PHASE 1: MARK ---
     // Iterate over all values in the Stack (Roots)
-    for (auto& value : stack) {
+    for (const auto& value : stack) {
         if (value.isRef()) {
             markObject(value.asPtr(), verbose);
         }
