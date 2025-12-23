@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace Compiler {
+    static constexpr size_t JUMP_OFFSET_SIZE = 4;
 
     // Helper: Checks if a statement unconditionally changes control flow (e.g., Return)
     static bool isTerminal(const Statement *stmt) {
@@ -39,7 +40,7 @@ namespace Compiler {
         // Back-patch all jumps that targeted this label
         for (size_t patchPos: it->second) {
             // Calculate relative offset from the end of the jump instruction
-            int64_t off64 = static_cast<int64_t>(targetPos) - static_cast<int64_t>(patchPos + 4);
+            int64_t off64 = static_cast<int64_t>(targetPos) - static_cast<int64_t>(patchPos + JUMP_OFFSET_SIZE);
             if (off64 < INT32_MIN || off64 > INT32_MAX) {
                 throw std::runtime_error("Jump offset out of 32-bit range");
             }
@@ -57,7 +58,7 @@ namespace Compiler {
         auto lit = labels.find(labelId);
         if (lit != labels.end()) {
             // Label already exists, calculate offset immediately
-            int64_t off64 = static_cast<int64_t>(lit->second) - static_cast<int64_t>(placeholderPos + 4);
+            int64_t off64 = static_cast<int64_t>(lit->second) - static_cast<int64_t>(placeholderPos + JUMP_OFFSET_SIZE);
             if (off64 < INT32_MIN || off64 > INT32_MAX) {
                 throw std::runtime_error("Jump offset out of 32-bit range");
             }
@@ -101,7 +102,14 @@ namespace Compiler {
         std::filesystem::path cwd = std::filesystem::current_path();
         std::filesystem::path parentDir = cwd.parent_path();
         std::filesystem::path out = parentDir / "build";
-        std::filesystem::create_directories(out);
+
+        std::error_code ec;
+        std::filesystem::create_directories(out, ec);
+
+        if (ec) {
+            throw std::runtime_error("Failed to create or access build directory: " + ec.message());
+        }
+
         return out;
     }
 
@@ -122,11 +130,17 @@ namespace Compiler {
 
         // Map user functions to IDs
         uint16_t nextId = 1;
-        for (const auto &fdecl: program->functions) {
+        for (const auto &fdecl : program->functions) {
             nameToId[fdecl->name] = nextId++;
             FunctionInfo fi;
             fi.id = nameToId[fdecl->name];
             fi.name = fdecl->name;
+
+            if (fdecl->parameters.size() > std::numeric_limits<uint8_t>::max()) {
+                throw std::runtime_error("Function '" + fdecl->name +
+                    "' has too many parameters. Maximum allowed is 255.");
+            }
+
             fi.args = static_cast<uint8_t>(fdecl->parameters.size());
             fi.locals = 0;
             funcs.push_back(fi);
@@ -150,15 +164,14 @@ namespace Compiler {
         compileFunction("main", 0, &program->statements, nullptr, funcs[0], nameToId);
 
         // Compile User Functions
-        for (const auto &fdecl: program->functions) {
+        for (const auto &fdecl : program->functions) {
             uint16_t id = nameToId[fdecl->name];
-            size_t idx = 0;
-            for (size_t i = 0; i < funcs.size(); ++i) {
-                if (funcs[i].id == id) {
-                    idx = i;
-                    break;
-                }
+            auto idx = static_cast<size_t>(id);
+
+            if (idx >= funcs.size()) {
+                throw std::runtime_error("Invalid function ID to index mapping in Generator::generate");
             }
+
             compileFunction(fdecl->name, id, nullptr, fdecl.get(), funcs[idx], nameToId);
         }
 
@@ -294,13 +307,13 @@ namespace Compiler {
 
             compileExpression(ifs->condition.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
             em.emitOp(OpCode::JZ);
-            size_t jzPos = em.emitPlaceholderI32();
+            size_t jumpZeroPosition = em.emitPlaceholderI32();
 
             // Patch jump destination based on existence of else branch
             if (ifs->elseBranch) {
-                recordPatchOrPatchNow(elseLabel, jzPos, em, patches, labels);
+                recordPatchOrPatchNow(elseLabel, jumpZeroPosition, em, patches, labels);
             } else {
-                recordPatchOrPatchNow(endLabel, jzPos, em, patches, labels);
+                recordPatchOrPatchNow(endLabel, jumpZeroPosition, em, patches, labels);
             }
 
             compileStatement(ifs->thenBranch.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
@@ -323,51 +336,51 @@ namespace Compiler {
         }
 
         // 6. While Loop
-        if (auto ws = dynamic_cast<const WhileStmt *>(stmt)) {
-            int startL = createLabel();
-            int endL = createLabel();
+        if (auto whileStmt = dynamic_cast<const WhileStmt *>(stmt)) {
+            int startLabel = createLabel();
+            int endLabel = createLabel();
 
-            bindLabel(startL, em, patches, labels);
+            bindLabel(startLabel, em, patches, labels);
 
-            compileExpression(ws->condition.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+            compileExpression(whileStmt->condition.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
             em.emitOp(OpCode::JZ);
-            size_t ppos = em.emitPlaceholderI32();
-            recordPatchOrPatchNow(endL, ppos, em, patches, labels);
+            size_t patchPosition = em.emitPlaceholderI32();
+            recordPatchOrPatchNow(endLabel, patchPosition, em, patches, labels);
 
-            compileStatement(ws->body.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+            compileStatement(whileStmt->body.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
 
             // Loop back to start
             em.emitOp(OpCode::JMP);
             size_t backPos = em.emitPlaceholderI32();
-            recordPatchOrPatchNow(startL, backPos, em, patches, labels);
+            recordPatchOrPatchNow(startLabel, backPos, em, patches, labels);
 
-            bindLabel(endL, em, patches, labels);
+            bindLabel(endLabel, em, patches, labels);
             return;
         }
 
         // 7. For Loop
-        if (auto fs = dynamic_cast<const ForStmt *>(stmt)) {
-            if (fs->init) compileStatement(fs->init.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+        if (auto forStmt  = dynamic_cast<const ForStmt *>(stmt)) {
+            if (forStmt->init) compileStatement(forStmt->init.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
 
-            int condL = createLabel();
-            int endL = createLabel();
-            int incL = createLabel();
+            int conditionLabel = createLabel();
+            int endLabel = createLabel();
+            int incrementLabel = createLabel();
 
-            bindLabel(condL, em, patches, labels);
-            if (fs->condition) {
-                compileExpression(fs->condition.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+            bindLabel(conditionLabel, em, patches, labels);
+            if (forStmt->condition) {
+                compileExpression(forStmt->condition.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
                 em.emitOp(OpCode::JZ);
-                size_t ppos = em.emitPlaceholderI32();
-                recordPatchOrPatchNow(endL, ppos, em, patches, labels);
+                size_t patchPosition = em.emitPlaceholderI32();
+                recordPatchOrPatchNow(endLabel, patchPosition, em, patches, labels);
             }
 
-            compileStatement(fs->body.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+            compileStatement(forStmt->body.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
 
-            bindLabel(incL, em, patches, labels);
-            if (fs->increment) {
-                compileExpression(fs->increment.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+            bindLabel(incrementLabel, em, patches, labels);
+            if (forStmt->increment) {
+                compileExpression(forStmt->increment.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
                 // Pop result of increment expression if any
-                bool incProduces = exprProducesValue(fs->increment.get(), nameToIdMap);
+                bool incProduces = exprProducesValue(forStmt->increment.get(), nameToIdMap);
                 if (incProduces) {
                     em.emitOp(OpCode::POP);
                 }
@@ -375,9 +388,9 @@ namespace Compiler {
 
             em.emitOp(OpCode::JMP);
             size_t backPos = em.emitPlaceholderI32();
-            recordPatchOrPatchNow(condL, backPos, em, patches, labels);
+            recordPatchOrPatchNow(conditionLabel, backPos, em, patches, labels);
 
-            bindLabel(endL, em, patches, labels);
+            bindLabel(endLabel, em, patches, labels);
             return;
         }
     }
@@ -411,9 +424,7 @@ namespace Compiler {
                 em.emitOp(OpCode::LOAD_VAR);
                 em.emitU16(it->second);
             } else {
-                // Safety fallback for undefined var
-                em.emitOp(OpCode::LOAD_CONST);
-                em.emitI64(0);
+                throw std::runtime_error("Undefined variable referenced: " + var->name); //
             }
             return;
         }
@@ -439,9 +450,7 @@ namespace Compiler {
 
             auto it = nameToIdMap.find(call->name);
             if (it == nameToIdMap.end()) {
-                em.emitOp(OpCode::LOAD_CONST);
-                em.emitI64(0);
-                return;
+                throw std::runtime_error("Undefined function referenced: " + call->name);
             }
 
             uint16_t fid = it->second;
@@ -491,9 +500,14 @@ namespace Compiler {
             for (const auto &elem: al->elements) {
                 compileExpression(elem.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
             }
+            size_t arraySize = al->elements.size();
+
+            if (arraySize > std::numeric_limits<uint32_t>::max()) {
+                throw std::runtime_error("Array literal size exceeds maximum limit of 2^32 elements.");
+            }
+
             em.emitOp(OpCode::NEW_ARR_LIT);
-            // Use U16 for operand size to align with VM expectations for this instruction
-            em.emitU16(static_cast<uint16_t>(al->elements.size()));
+            em.emitU32(static_cast<uint32_t>(arraySize));
             return;
         }
 
@@ -501,10 +515,14 @@ namespace Compiler {
         if (auto assign = dynamic_cast<const AssignExpr *>(expr)) {
             if (auto var = dynamic_cast<const VarExpr *>(assign->target.get())) {
                 compileExpression(assign->value.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
-                em.emitOp(OpCode::STORE_VAR);
+
                 auto it = locals.find(var->name);
-                if (it != locals.end()) em.emitU16(it->second);
-                else em.emitU16(0);
+                if (it == locals.end()) {
+                    throw std::runtime_error("Undefined variable in assignment: " + var->name);
+                }
+
+                em.emitOp(OpCode::STORE_VAR);
+                em.emitU16(it->second);
             } else if (auto acc = dynamic_cast<const ArrayAccessExpr *>(assign->target.get())) {
                 // Stack layout for SET_EL: [ref, idx, val]
                 compileExpression(acc->array.get(), em, locals, nextLocal, patches, labels, nameToIdMap);

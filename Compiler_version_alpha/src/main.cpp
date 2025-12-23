@@ -11,7 +11,7 @@
 #include "codegen/Generator.hpp"
 
 namespace Compiler {
-    // function to read file content
+    // Function to read file content
     std::string loadSource(const std::string &path) {
         std::ifstream file(path);
         if (!file.is_open()) {
