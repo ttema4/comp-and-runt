@@ -11,7 +11,7 @@ namespace Compiler {
 
     class Generator {
     public:
-        // Entry point: Compiles the AST into bytecode and creates out/program.bin
+        // Entry point: Compiles the AST into bytecode and creates ../build/program.bin
         void generate(Program* program);
 
     private:
