@@ -11,9 +11,14 @@
 
 int main(int argc, char *argv[]) {
     if (argc < 2) {
-        std::cout << "Usage: ./comp <path_to_file.txt>" << std::endl;
+        std::cerr << "Usage: ./comp <path_to_file.txt>" << std::endl;
         return 1;
     }
+
+    std::cout << "============================================================" << std::endl;
+    std::cout << "   CUSTOM COMPILER v1.0              " << std::endl;
+    std::cout << "   (c) 2025 OrlovVl & dev1lfreak     " << std::endl;
+    std::cout << "============================================================" << std::endl;
 
     // Parse source code
     try {
@@ -23,25 +28,26 @@ int main(int argc, char *argv[]) {
         Compiler::Tokenizer parserTokenizer(sourceCode.c_str());
         Compiler::Parser parser(parserTokenizer);
         std::unique_ptr<Compiler::Program> program = parser.parse();
-        std::cout << "\nTokenizer and parser completed successfully" << std::endl;
+        std::cout << "\n[1/4] Reading source code...          DONE" << std::endl;
+        std::cout << "[2/4] Parsing AST tree...             DONE" << std::endl;
 
         // Semantic analysis
         Compiler::SemanticAnalyzer semanticAnalyzer;
         semanticAnalyzer.analyze(program.get());
-        std::cout << "Semantic analysis completed successfully" << std::endl;
+        std::cout << "[3/4] Semantic validation...          DONE" << std::endl;
 
         // Generator
         Compiler::Generator generator;
         generator.generate(program.get());
-        std::cout << "Code generation completed successfully" << std::endl;
+        std::cout << "[4/4] Generating bytecode...          DONE" << std::endl;
 
         std::cout << "\n------------------------------------------" << std::endl;
-        std::cout << "SUCCESS: Compilation finished" << std::endl;
+        std::cout << "  SUCCESS: Compilation finished" << std::endl;
+        std::cout << "  Output:  build/program.bin" << std::endl;
         std::cout << "------------------------------------------" << std::endl;
-
     } catch (const std::exception &e) {
         std::cerr << "\n[!] COMPILATION FAILED" << std::endl;
-        std::cerr << "Reason: " << e.what() << std::endl;
+        std::cerr << "    Reason: " << e.what() << std::endl;
         return 1;
     }
 
