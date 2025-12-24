@@ -34,7 +34,6 @@ int main(int argc, char *argv[]) {
         Compiler::Generator generator;
         generator.generate(program.get());
         std::cout << "Code generation completed successfully" << std::endl;
-        std::cout << "Code generation completed successfully" << std::endl;
 
         std::cout << "\n------------------------------------------" << std::endl;
         std::cout << "SUCCESS: Compilation finished" << std::endl;
