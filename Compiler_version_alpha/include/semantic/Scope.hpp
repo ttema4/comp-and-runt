@@ -4,7 +4,6 @@
 #include "Symbol.hpp"
 
 namespace Compiler {
-
     /**
      * Scope represents a lexical scope.
      *
@@ -18,25 +17,24 @@ namespace Compiler {
      */
     class Scope {
     private:
-        Scope* parent;
+        Scope *parent;
         std::unordered_map<std::string, Symbol> symbols;
 
     public:
-        explicit Scope(Scope* parent = nullptr);
+        explicit Scope(Scope *parent = nullptr);
 
         /**
          * Adds a symbol to the current scope.
          * Returns false if symbol already exists in this scope.
          */
-        bool define(const Symbol& symbol);
+        bool define(const Symbol &symbol);
 
         /**
          * Resolves a symbol by name.
          * Searches in current scope and recursively in parents.
          */
-        Symbol* resolve(const std::string& name);
+        Symbol *resolve(const std::string &name);
 
-        Scope* getParent() const;
+        Scope *getParent() const;
     };
-
 } // namespace Compiler

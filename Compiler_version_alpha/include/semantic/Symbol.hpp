@@ -3,7 +3,6 @@
 #include "parser/AST.hpp"
 
 namespace Compiler {
-
     /**
      * Symbol represents a named entity in the program.
      *
@@ -28,14 +27,13 @@ namespace Compiler {
      */
     struct Symbol {
         std::string name;
-        Type* type;
+        Type *type;
         bool isFunction;
-        FunctionDecl* functionDecl;
+        FunctionDecl *functionDecl;
 
-        Symbol(const std::string& name,
-               Type* type,
+        Symbol(const std::string &name,
+               Type *type,
                bool isFunction = false,
-               FunctionDecl* funcDecl = nullptr);
+               FunctionDecl *funcDecl = nullptr);
     };
-
 } // namespace Compiler

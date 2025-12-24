@@ -92,7 +92,7 @@ namespace Compiler {
     size_t BytecodeEmitter::emitPlaceholderI32() {
         if (!current) return 0;
         size_t pos = current->size();
-        for(size_t i = 0; i < sizeof(int32_t); ++i) current->push_back(0);
+        for (size_t i = 0; i < sizeof(int32_t); ++i) current->push_back(0);
         return pos;
     }
 
@@ -145,5 +145,4 @@ namespace Compiler {
             throw std::runtime_error("Failed to write bytecode file: " + path);
         }
     }
-
 } // namespace Compiler

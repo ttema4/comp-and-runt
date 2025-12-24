@@ -1,11 +1,11 @@
 #include "semantic/Scope.hpp"
 
 namespace Compiler {
+    Scope::Scope(Scope *parent)
+        : parent(parent) {
+    }
 
-    Scope::Scope(Scope* parent)
-        : parent(parent) {}
-
-    bool Scope::define(const Symbol& symbol) {
+    bool Scope::define(const Symbol &symbol) {
         if (symbols.count(symbol.name)) {
             return false;
         }
@@ -13,7 +13,7 @@ namespace Compiler {
         return true;
     }
 
-    Symbol* Scope::resolve(const std::string& name) {
+    Symbol *Scope::resolve(const std::string &name) {
         auto it = symbols.find(name);
         if (it != symbols.end()) {
             return new Symbol(it->second);
@@ -24,8 +24,7 @@ namespace Compiler {
         return nullptr;
     }
 
-    Scope* Scope::getParent() const {
+    Scope *Scope::getParent() const {
         return parent;
     }
-
 } // namespace Compiler

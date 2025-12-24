@@ -69,23 +69,23 @@ namespace Compiler {
         }
     }
 
-    bool Generator::exprProducesValue(const Expression* expr,
-                                      const std::unordered_map<std::string,uint16_t>& nameToIdMap) const {
+    bool Generator::exprProducesValue(const Expression *expr,
+                                      const std::unordered_map<std::string, uint16_t> &nameToIdMap) const {
         if (!expr) return false;
 
         // Literals and variables push values
-        if (dynamic_cast<const IntLiteralExpr*>(expr)) return true;
-        if (dynamic_cast<const BoolLiteralExpr*>(expr)) return true;
-        if (dynamic_cast<const VarExpr*>(expr)) return true;
-        if (dynamic_cast<const BinaryExpr*>(expr)) return true;
-        if (dynamic_cast<const ArrayAccessExpr*>(expr)) return true;
-        if (dynamic_cast<const NewArrayExpr*>(expr)) return true;
-        if (dynamic_cast<const ArrayLiteralExpr*>(expr)) return true;
+        if (dynamic_cast<const IntLiteralExpr *>(expr)) return true;
+        if (dynamic_cast<const BoolLiteralExpr *>(expr)) return true;
+        if (dynamic_cast<const VarExpr *>(expr)) return true;
+        if (dynamic_cast<const BinaryExpr *>(expr)) return true;
+        if (dynamic_cast<const ArrayAccessExpr *>(expr)) return true;
+        if (dynamic_cast<const NewArrayExpr *>(expr)) return true;
+        if (dynamic_cast<const ArrayLiteralExpr *>(expr)) return true;
 
         // Assignments consume values, they don't produce one for the stack in this VM
-        if (dynamic_cast<const AssignExpr*>(expr)) return false;
+        if (dynamic_cast<const AssignExpr *>(expr)) return false;
 
-        if (auto call = dynamic_cast<const CallExpr*>(expr)) {
+        if (auto call = dynamic_cast<const CallExpr *>(expr)) {
             if (call->name == "print") return false;
             if (call->name == "len") return true;
             if (call->name == "sqrt_upper") return true;
@@ -130,7 +130,7 @@ namespace Compiler {
 
         // Map user functions to IDs
         uint16_t nextId = 1;
-        for (const auto &fdecl : program->functions) {
+        for (const auto &fdecl: program->functions) {
             nameToId[fdecl->name] = nextId++;
             FunctionInfo fi;
             fi.id = nameToId[fdecl->name];
@@ -138,7 +138,7 @@ namespace Compiler {
 
             if (fdecl->parameters.size() > std::numeric_limits<uint8_t>::max()) {
                 throw std::runtime_error("Function '" + fdecl->name +
-                    "' has too many parameters. Maximum allowed is 255.");
+                                         "' has too many parameters. Maximum allowed is 255.");
             }
 
             fi.args = static_cast<uint8_t>(fdecl->parameters.size());
@@ -164,7 +164,7 @@ namespace Compiler {
         compileFunction("main", 0, &program->statements, nullptr, funcs[0], nameToId);
 
         // Compile User Functions
-        for (const auto &fdecl : program->functions) {
+        for (const auto &fdecl: program->functions) {
             uint16_t id = nameToId[fdecl->name];
             auto idx = static_cast<size_t>(id);
 
@@ -359,8 +359,9 @@ namespace Compiler {
         }
 
         // 7. For Loop
-        if (auto forStmt  = dynamic_cast<const ForStmt *>(stmt)) {
-            if (forStmt->init) compileStatement(forStmt->init.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
+        if (auto forStmt = dynamic_cast<const ForStmt *>(stmt)) {
+            if (forStmt->init) compileStatement(forStmt->init.get(), em, locals, nextLocal, patches, labels,
+                                                nameToIdMap);
 
             int conditionLabel = createLabel();
             int endLabel = createLabel();
@@ -464,17 +465,28 @@ namespace Compiler {
             compileExpression(bin->left.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
             compileExpression(bin->right.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
             switch (bin->op) {
-                case OP_PLUS: em.emitOp(OpCode::ADD); break;
-                case OP_MINUS: em.emitOp(OpCode::SUB); break;
-                case OP_MUL: em.emitOp(OpCode::MUL); break;
-                case OP_DIV: em.emitOp(OpCode::DIV); break;
-                case OP_MOD: em.emitOp(OpCode::MOD); break;
-                case OP_EQ: em.emitOp(OpCode::CMP_EQ); break;
-                case OP_NE: em.emitOp(OpCode::CMP_NE); break;
-                case OP_LT: em.emitOp(OpCode::CMP_LT); break;
-                case OP_LE: em.emitOp(OpCode::CMP_LE); break;
-                case OP_GT: em.emitOp(OpCode::CMP_GT); break;
-                case OP_GE: em.emitOp(OpCode::CMP_GE); break;
+                case OP_PLUS: em.emitOp(OpCode::ADD);
+                    break;
+                case OP_MINUS: em.emitOp(OpCode::SUB);
+                    break;
+                case OP_MUL: em.emitOp(OpCode::MUL);
+                    break;
+                case OP_DIV: em.emitOp(OpCode::DIV);
+                    break;
+                case OP_MOD: em.emitOp(OpCode::MOD);
+                    break;
+                case OP_EQ: em.emitOp(OpCode::CMP_EQ);
+                    break;
+                case OP_NE: em.emitOp(OpCode::CMP_NE);
+                    break;
+                case OP_LT: em.emitOp(OpCode::CMP_LT);
+                    break;
+                case OP_LE: em.emitOp(OpCode::CMP_LE);
+                    break;
+                case OP_GT: em.emitOp(OpCode::CMP_GT);
+                    break;
+                case OP_GE: em.emitOp(OpCode::CMP_GE);
+                    break;
                 default: break;
             }
             return;

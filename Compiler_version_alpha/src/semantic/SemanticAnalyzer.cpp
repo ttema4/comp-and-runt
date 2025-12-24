@@ -212,14 +212,14 @@ namespace Compiler {
             return unifyBinaryTypes(left, right, expr->line);
         }
 
-        if (auto* na = dynamic_cast<NewArrayExpr*>(expr)) {
-            Type* sizeType = analyzeExpression(na->size.get());
+        if (auto *na = dynamic_cast<NewArrayExpr *>(expr)) {
+            Type *sizeType = analyzeExpression(na->size.get());
 
             if (sizeType->getBaseType() != KW_INT || sizeType->isArray()) {
                 error(expr->line, "Array size must be int");
             }
 
-            Type* arrayType = new Type(*na->elementType);
+            Type *arrayType = new Type(*na->elementType);
             arrayType->isArrayType = true;
             return arrayType;
         }
@@ -311,7 +311,6 @@ namespace Compiler {
     }
 
     Type *SemanticAnalyzer::unifyBinaryTypes(Type *left, Type *right, int line) {
-
         if (left->isArray() || right->isArray()) {
             error(line, "Invalid binary operation on array type");
         }

@@ -1,10 +1,8 @@
 #pragma once
 #include "parser/AST.hpp"
 #include "Scope.hpp"
-#include <stdexcept>
 
 namespace Compiler {
-
     /**
      * SemanticAnalyzer performs semantic checks on the AST.
      *
@@ -17,21 +15,25 @@ namespace Compiler {
      */
     class SemanticAnalyzer {
     private:
-        Scope* currentScope;
-        Type* currentFunctionReturnType;
-        std::vector<std::unique_ptr<FunctionDecl>> builtinFunctions;
-        std::vector<std::unique_ptr<Scope>> scopeStorage;
+        Scope *currentScope;
+        Type *currentFunctionReturnType;
+        std::vector<std::unique_ptr<FunctionDecl> > builtinFunctions;
+        std::vector<std::unique_ptr<Scope> > scopeStorage;
 
-        static void error(int line, const std::string& message);
+        static void error(int line, const std::string &message);
 
         // Visiting helpers
         void registerBuiltins();
-        Type* analyzeExpression(Expression* expr);
-        void analyzeStatement(Statement* stmt);
-        void analyzeBlock(BlockStmt* block);
 
-        static bool canAssign(Type* target, Type* value);
-        static Type* unifyBinaryTypes(Type* left, Type* right, int line);
+        Type *analyzeExpression(Expression *expr);
+
+        void analyzeStatement(Statement *stmt);
+
+        void analyzeBlock(BlockStmt *block);
+
+        static bool canAssign(Type *target, Type *value);
+
+        static Type *unifyBinaryTypes(Type *left, Type *right, int line);
 
     public:
         SemanticAnalyzer();
@@ -40,7 +42,6 @@ namespace Compiler {
          * Entry point for semantic analysis.
          * Throws std::runtime_error on semantic error.
          */
-        void analyze(Program* program);
+        void analyze(Program *program);
     };
-
 } // namespace Compiler

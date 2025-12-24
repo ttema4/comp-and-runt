@@ -7,18 +7,22 @@
 #include <cstdint>
 
 namespace Compiler {
-
     class BytecodeEmitter {
     public:
         // Set the buffer where bytecode will be written
-        void setTarget(std::vector<uint8_t>* buf) noexcept;
+        void setTarget(std::vector<uint8_t> *buf) noexcept;
 
         // --- Primitive Emitters ---
         void emitOp(OpCode op);
+
         void emitU8(uint8_t v);
+
         void emitU16(uint16_t v);
+
         void emitU32(uint32_t v);
+
         void emitI32(int32_t v);
+
         void emitI64(int64_t v);
 
         // --- Positioning & Patching ---
@@ -36,12 +40,11 @@ namespace Compiler {
         // --- Binary Output ---
 
         // Saves the compiled functions to a binary file according to the VM spec
-        static void saveBin(const std::vector<FunctionInfo>& funcs,
-                            const std::string& path,
+        static void saveBin(const std::vector<FunctionInfo> &funcs,
+                            const std::string &path,
                             uint32_t entryPoint);
 
     private:
-        std::vector<uint8_t>* current = nullptr;
+        std::vector<uint8_t> *current = nullptr;
     };
-
 } // namespace Compiler
