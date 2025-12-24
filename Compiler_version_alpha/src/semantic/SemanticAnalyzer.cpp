@@ -7,7 +7,7 @@ namespace Compiler {
           currentFunctionReturnType(nullptr) {
     }
 
-     void SemanticAnalyzer::error(int line, const std::string &message) {
+    void SemanticAnalyzer::error(int line, const std::string &message) {
         std::ostringstream oss;
         oss << "[Semantic Error] Line " << line << ": " << message;
         throw std::runtime_error(oss.str());
@@ -78,7 +78,6 @@ namespace Compiler {
             }
 
             if (var->initializer) {
-                analyzeExpression(var->initializer.get());
                 Type *initType = analyzeExpression(var->initializer.get());
                 auto varType = var->type.get();
                 if (!varType->isArray() && !canAssign(var->type.get(), initType)) {
@@ -224,9 +223,11 @@ namespace Compiler {
                 error(expr->line, "Array size must be int");
             }
 
-            Type *arrayType = new Type(*na->elementType);
+            auto arrayType = std::make_unique<Type>(*na->elementType);
             arrayType->isArrayType = true;
-            return arrayType;
+            typeStorage.push_back(std::move(arrayType));
+
+            return typeStorage.back().get();
         }
 
         if (dynamic_cast<IntLiteralExpr *>(expr)) {

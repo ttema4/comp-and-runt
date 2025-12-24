@@ -19,6 +19,7 @@ namespace Compiler {
         Type *currentFunctionReturnType;
         std::vector<std::unique_ptr<FunctionDecl> > builtinFunctions;
         std::vector<std::unique_ptr<Scope> > scopeStorage;
+        std::vector<std::unique_ptr<Type>> typeStorage;
 
         static void error(int line, const std::string &message);
 
