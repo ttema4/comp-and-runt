@@ -3,13 +3,15 @@
 #include <vector>
 #include <string>
 #include <sstream>
+
 #include "tokenizer/Tokenizer.hpp"
 #include "parser/Parser.hpp"
 #include "parser/AST.hpp"
 #include "semantic/SemanticAnalyzer.hpp"
+#include "codegen/Generator.hpp"
 
 namespace Compiler {
-    // function to read file content
+    // Function to read file content
     std::string loadSource(const std::string &path) {
         std::ifstream file(path);
         if (!file.is_open()) {
@@ -19,6 +21,28 @@ namespace Compiler {
         std::stringstream ss;
         ss << file.rdbuf();
         return ss.str();
+    }
+
+    // Function to print tokens
+    void tokenizeAndPrint(const std::string& sourceCode) {
+        Compiler::Tokenizer tokenizer(sourceCode.c_str());
+        std::vector<Compiler::Token> tokenList;
+
+        while (true) {
+            Compiler::Token t = tokenizer.next();
+            tokenList.push_back(t);
+
+            // print each token for debugging
+            t.print();
+
+            if (t.type == Compiler::TOKEN_EOF) break;
+
+            if (t.type == Compiler::TOKEN_UNKNOWN) {
+                std::cout << "[!] Unknown character on line " << t.line << ": " << t.text << std::endl;
+            }
+        }
+
+        std::cout << "Successfully collected " << tokenList.size() << " tokens." << std::endl;
     }
 
     // Helper function to get type name as string
@@ -202,47 +226,37 @@ int main(int argc, char *argv[]) {
     }
 
     std::string sourceCode = Compiler::loadSource(argv[1]);
-    Compiler::Tokenizer tokenizer(sourceCode.c_str());
 
-    // vector to store tokens for the parser
-    std::vector<Compiler::Token> tokenList;
-
-    std::cout << "--- Tokenizing file: " << argv[1] << " ---" << std::endl;
-
-    while (true) {
-        Compiler::Token t = tokenizer.next();
-        tokenList.push_back(t);
-
-        // print each token for debugging
-        t.print();
-
-        if (t.type == Compiler::TOKEN_EOF) break;
-
-        if (t.type == Compiler::TOKEN_UNKNOWN) {
-            std::cout << "[!] Unknown character on line " << t.line << ": " << t.text << std::endl;
-        }
-    }
-
-    std::cout << "Successfully collected " << tokenList.size() << " tokens." << std::endl;
+    // Debugging tokenizer
+    Compiler::tokenizeAndPrint(sourceCode);
 
     // Parse the source code
     std::cout << "\n--- Parsing ---" << std::endl;
     try {
+        // Lexical and syntactic analysis
         Compiler::Tokenizer parserTokenizer(sourceCode.c_str());
         Compiler::Parser parser(parserTokenizer);
         std::unique_ptr<Compiler::Program> program = parser.parse();
 
+        // Debugging AST Tree
         std::cout << "\n--- AST Tree ---" << std::endl;
         Compiler::printAST(program.get());
         std::cout << "\nParsing completed successfully!" << std::endl;
 
+        // Semantic analysis
         std::cout << "\n--- Semantic analysis ---" << std::endl;
         Compiler::SemanticAnalyzer semanticAnalyzer;
         semanticAnalyzer.analyze(program.get());
-
         std::cout << "Semantic analysis completed successfully!" << std::endl;
-    } catch (const std::exception& e) {
-        std::cerr << "Parse error: " << e.what() << std::endl;
+
+        // Generator
+        std::cout << "\n--- Code generation ---" << std::endl;
+        Compiler::Generator generator;
+        generator.generate(program.get());
+        std::cout << "Code generation completed successfully!" << std::endl;
+
+    } catch (const std::exception &e) {
+        std::cerr << "Error: " << e.what() << std::endl;
         return 1;
     }
 
