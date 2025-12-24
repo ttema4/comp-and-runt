@@ -12,7 +12,7 @@ namespace Compiler {
      *
      * Fields:
      *  - name: identifier name
-    *  - type: non-owning pointer to the type of the symbol
+     *  - type: non-owning pointer to the type of the symbol
      *  - isFunction: true if symbol represents a function
      *  - functionDecl: non-owning pointer to function AST (only for functions)
      *
