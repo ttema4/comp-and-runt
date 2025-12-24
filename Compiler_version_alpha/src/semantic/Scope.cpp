@@ -13,10 +13,10 @@ namespace Compiler {
         return true;
     }
 
-    Symbol *Scope::resolve(const std::string &name) {
+    const Symbol *Scope::resolve(const std::string &name) {
         auto it = symbols.find(name);
         if (it != symbols.end()) {
-            return new Symbol(it->second);
+            return &it->second;
         }
         if (parent) {
             return parent->resolve(name);

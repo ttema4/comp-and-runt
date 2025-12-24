@@ -7,7 +7,7 @@ namespace Compiler {
           currentFunctionReturnType(nullptr) {
     }
 
-    void SemanticAnalyzer::error(int line, const std::string &message) {
+     void SemanticAnalyzer::error(int line, const std::string &message) {
         std::ostringstream oss;
         oss << "[Semantic Error] Line " << line << ": " << message;
         throw std::runtime_error(oss.str());
@@ -150,17 +150,22 @@ namespace Compiler {
 
     Type *SemanticAnalyzer::analyzeExpression(Expression *expr) {
         if (auto *var = dynamic_cast<VarExpr *>(expr)) {
-            Symbol *sym = currentScope->resolve(var->name);
+            const Symbol *sym = currentScope->resolve(var->name);
             if (!sym) {
                 error(expr->line, "Undeclared variable: " + var->name);
+                return nullptr;
             }
             return sym->type;
         }
 
         if (auto *call = dynamic_cast<CallExpr *>(expr)) {
-            Symbol *sym = currentScope->resolve(call->name);
-            if (!sym || !sym->isFunction) {
+            const Symbol *sym = currentScope->resolve(call->name);
+            if (!sym) {
                 error(expr->line, "Undefined function: " + call->name);
+                return nullptr;
+            }
+            if (!sym->isFunction) {
+                error(expr->line, call->name + " is not a function");
             }
 
             FunctionDecl *func = sym->functionDecl;

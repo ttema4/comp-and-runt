@@ -33,7 +33,7 @@ namespace Compiler {
          * Resolves a symbol by name.
          * Searches in current scope and recursively in parents.
          */
-        Symbol *resolve(const std::string &name);
+        const Symbol *resolve(const std::string &name);
 
         Scope *getParent() const;
     };
