@@ -3,6 +3,7 @@
 #include "memory/Heap.hpp"
 #include "vm/ExecutionContext.hpp"
 #include "vm/Interpreter.hpp"
+#include "jit/JitCompiler.hpp"
 
 namespace VM {
 
@@ -18,6 +19,7 @@ private:
     Program program;
     Heap heap;
     Interpreter interpreter;
+    JitCompiler* jit = nullptr;
     
     // The state is now encapsulated here
     // In future, this could be a vector<ExecutionContext*> for threads

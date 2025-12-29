@@ -18,12 +18,17 @@ public:
     size_t size() const;
     void resize(size_t newSize);
     
+    // JIT Interface (Expose raw access)
+    Value* data() { return stack_data.data(); }
+    size_t capacity() const { return stack_data.capacity(); }
+    void reserve(size_t n) { stack_data.reserve(n); }
+    
     // For GC
     std::vector<Value>::iterator begin();
     std::vector<Value>::iterator end();
 
 private:
-    std::vector<Value> data;
+    std::vector<Value> stack_data; // Renamed to avoid confusion
 };
 
 } // namespace VM

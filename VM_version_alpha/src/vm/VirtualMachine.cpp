@@ -9,13 +9,22 @@ VirtualMachine::VirtualMachine() {
 
 VirtualMachine::~VirtualMachine() {
     delete mainContext;
+    delete jit;
 }
 
 void VirtualMachine::loadProgram(const Program& prog) {
     program = prog;
     // Reset context
     if (mainContext) delete mainContext;
+    if (jit) delete jit;
+    
     mainContext = new ExecutionContext(&heap, &program);
+    jit = new JitCompiler(program);
+    
+    // Compile ALL functions
+    for (const auto& func : program.functions) {
+        jit->compileFunction(func.id);
+    }
 }
 
 void VirtualMachine::run() {
@@ -25,7 +34,7 @@ void VirtualMachine::run() {
     }
     
     try {
-        interpreter.run(*mainContext);
+        interpreter.run(*mainContext, jit);
     } catch (const std::exception& e) {
         std::cerr << "Runtime Error: " << e.what() << std::endl;
     }
