@@ -97,6 +97,7 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              state.ctx = &ctx;
              state.hasError = 0;
              state.isHalted = 0;
+             state.funcTable = jit->functionTable.data();
              
              // Execute Native
              fastFunc(&state);

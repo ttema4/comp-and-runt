@@ -11,6 +11,17 @@ constexpr uint8_t REG_X1 = 1;  // Argument
 constexpr uint8_t REG_X2 = 2;
 constexpr uint8_t REG_X3 = 3;  // Argument
 constexpr uint8_t REG_X4 = 4;
+constexpr uint8_t REG_X5 = 5;
+constexpr uint8_t REG_X6 = 6;
+constexpr uint8_t REG_X7 = 7;
+constexpr uint8_t REG_X8 = 8;
+constexpr uint8_t REG_X9 = 9;
+constexpr uint8_t REG_X10 = 10;
+constexpr uint8_t REG_X11 = 11;
+constexpr uint8_t REG_X12 = 12;
+constexpr uint8_t REG_X13 = 13;
+constexpr uint8_t REG_X14 = 14;
+constexpr uint8_t REG_X15 = 15;
 constexpr uint8_t REG_X19 = 19; // Callee-saved (Good for VM state)
 constexpr uint8_t REG_X20 = 20; // Callee-saved
 constexpr uint8_t REG_X21 = 21; // Callee-saved
@@ -68,6 +79,9 @@ public:
     // MUL xd, xn, xm
     void mul(uint8_t xd, uint8_t xn, uint8_t xm);
     
+    // ASR xd, xn, #imm (Arithmetic Shift Right)
+    void asr_imm(uint8_t xd, uint8_t xn, uint8_t shift);
+
     // CMP xn, xm (Alias for SUBS xzr, xn, xm)
     void cmp(uint8_t xn, uint8_t xm);
 

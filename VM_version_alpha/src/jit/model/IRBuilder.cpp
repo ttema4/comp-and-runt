@@ -10,7 +10,6 @@ std::set<size_t> IRBuilder::findBasicBlockBoundaries(const Function& func) {
 
     size_t ip = 0;
     while (ip < func.code.size()) {
-        size_t currentOffset = ip;
         OpCode op = static_cast<OpCode>(func.code[ip++]);
 
         switch (op) {

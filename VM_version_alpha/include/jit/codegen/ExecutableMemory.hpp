@@ -11,8 +11,18 @@ class ExecutableMemory {
 public:
     static void* allocate(size_t size) {
         // Allocate with PROT_WRITE first
+        #ifndef MAP_JIT
+        #define MAP_JIT 0x800
+        #endif
+        
         void* ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE, 
+                         MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0);
+        if (ptr == MAP_FAILED) {
+            // Fallback without MAP_JIT
+             ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE, 
                          MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        }
+        
         if (ptr == MAP_FAILED) {
             throw std::runtime_error("Failed to allocate executable memory");
         }

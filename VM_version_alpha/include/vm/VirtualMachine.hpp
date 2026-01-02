@@ -15,6 +15,8 @@ public:
     void loadProgram(const Program& prog);
     void run();
     
+    void setJitEnabled(bool enabled) { jitEnabled = enabled; }
+
     ExecutionContext* getMainContext() const { return mainContext; }
 
 private:
@@ -22,6 +24,7 @@ private:
     Heap heap;
     Interpreter interpreter;
     JitCompiler* jit = nullptr;
+    bool jitEnabled = true;
     
     // The state is now encapsulated here
     // In future, this could be a vector<ExecutionContext*> for threads

@@ -22,12 +22,14 @@ struct JitState {
     ExecutionContext* ctx;
     uint64_t hasError;
     uint64_t isHalted;
+    void** funcTable; // offset 40
 };
 
 class JitCompiler {
 public:
     explicit JitCompiler(const Program& program);
     
+    std::vector<void*> functionTable; // Global table of JIT entry points
     /**
      * Compiles a function from bytecode to native code.
      * Applies registered optimization passes.

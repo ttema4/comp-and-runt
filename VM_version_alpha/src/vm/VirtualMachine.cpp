@@ -19,11 +19,13 @@ void VirtualMachine::loadProgram(const Program& prog) {
     if (jit) delete jit;
     
     mainContext = new ExecutionContext(&heap, &program);
-    jit = new JitCompiler(program);
     
-    // Compile ALL functions
-    for (const auto& func : program.functions) {
-        jit->compileFunction(func.id);
+    if (jitEnabled) {
+        jit = new JitCompiler(program);
+        // Compile ALL functions
+        for (const auto& func : program.functions) {
+            jit->compileFunction(func.id);
+        }
     }
 }
 

@@ -30,6 +30,7 @@ int64_t jit_helper_new_arr(JitState* state, int64_t sizeRaw) {
     try {
         ExecutionContext* ctx = state->ctx;
         int64_t size = sizeRaw >> 1; 
+        // std::cout << "DEBUG: new_arr size=" << size << " sp=" << state->sp << " stack_base=" << (void*)ctx->stack.data() << std::endl;
         if (size < 0) throw std::runtime_error("Runtime Error: Negative array size");
         
         ctx->stack.setJitTop((Value*)state->sp);

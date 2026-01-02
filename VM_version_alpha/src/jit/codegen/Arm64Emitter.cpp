@@ -35,8 +35,7 @@ void Arm64Emitter::mov_imm(uint8_t xd, uint64_t imm) {
     inst |= static_cast<uint32_t>(xd);
     emit32(inst);
     
-    // If larger than 16 bits, we need MOVKs (Keep it simple for now or use literal pool)
-    // TODO: Implement full 64-bit load via MOVK
+    // Handle remaining 16-bit chunks with MOVK
     for (int shift = 16; shift < 64; shift += 16) {
         uint64_t chunk = (imm >> shift) & 0xFFFF;
         if (chunk != 0) {
@@ -98,6 +97,19 @@ void Arm64Emitter::mul(uint8_t xd, uint8_t xn, uint8_t xm) {
     inst |= (static_cast<uint32_t>(xn) << 5);
     inst |= static_cast<uint32_t>(xd);
     inst |= 31 << 10; // Ra = xzr (31)
+    emit32(inst);
+}
+
+// ASR xd, xn, #imm
+void Arm64Emitter::asr_imm(uint8_t xd, uint8_t xn, uint8_t shift) {
+    // SBFM 64-bit: 0x93400000
+    // immr = shift
+    // imms = 63
+    uint32_t inst = 0x93400000;
+    inst |= ((static_cast<uint32_t>(shift) & 0x3F) << 16);
+    inst |= (63 << 10); // imms = 63
+    inst |= (static_cast<uint32_t>(xn) << 5);
+    inst |= static_cast<uint32_t>(xd);
     emit32(inst);
 }
 
