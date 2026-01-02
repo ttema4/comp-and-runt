@@ -17,7 +17,7 @@ std::set<size_t> IRBuilder::findBasicBlockBoundaries(const Function& func) {
             case OpCode::LOAD_VAR:   ip += 2; break;
             case OpCode::STORE_VAR:  ip += 2; break;
             case OpCode::CALL:       ip += 2; break;
-            case OpCode::NEW_ARR_LIT: ip += 2; break;
+            case OpCode::NEW_ARR_LIT: ip += 4; break;
             case OpCode::JMP:
             case OpCode::JZ: {
                 int32_t relativeAddr;
@@ -84,11 +84,17 @@ std::unique_ptr<ControlFlowGraph> IRBuilder::build(const Function& func) {
                 }
                 case OpCode::LOAD_VAR:
                 case OpCode::STORE_VAR:
-                case OpCode::CALL:
-                case OpCode::NEW_ARR_LIT: {
+                case OpCode::CALL: {
                     uint16_t val;
                     std::memcpy(&val, &func.code[ip], 2);
                     ip += 2;
+                    block->addInstruction(Instruction(op, Value::fromInt(val), instOffset));
+                    break;
+                }
+                case OpCode::NEW_ARR_LIT: {
+                    uint32_t val;
+                    std::memcpy(&val, &func.code[ip], 4);
+                    ip += 4;
                     block->addInstruction(Instruction(op, Value::fromInt(val), instOffset));
                     break;
                 }

@@ -312,7 +312,7 @@ void test_arrays_literal() {
     func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 30);
     
     // NEW_ARR_LIT 3
-    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit16(func.code, 3);
+    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit32(func.code, 3);
     
     // Check element at index 1 (should be 20)
     // Stack has [ArrayRef]
@@ -346,7 +346,7 @@ void test_arrays_literal_underflow() {
     func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 10);
     
     // Try to create array of 3 elements
-    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit16(func.code, 3);
+    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit32(func.code, 3);
     func.code.push_back((uint8_t)OpCode::HALT);
 
     Program prog;
@@ -357,7 +357,7 @@ void test_arrays_literal_underflow() {
     try {
         run_test_program(prog, [](ExecutionContext&){});
     } catch (const std::runtime_error& e) {
-        if (std::string(e.what()) == "Stack underflow in NEW_ARR_LIT") {
+        if (std::string(e.what()) == "Stack underflow for NEW_ARR_LIT") {
             caught = true;
         }
     }

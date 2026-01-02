@@ -43,6 +43,7 @@ struct ExecutionContext {
 
     uint8_t readU8()   { return read<uint8_t>(); }
     uint16_t readU16() { return read<uint16_t>(); }
+    uint32_t readU32() { return read<uint32_t>(); }
     int32_t readI32()  { return read<int32_t>(); }
     int64_t readI64()  { return read<int64_t>(); }
 

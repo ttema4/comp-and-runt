@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include <iostream>
 
 namespace VM {
 
@@ -33,12 +32,12 @@ private:
     static constexpr uint64_t PRIM_TAG = 0;
 
 public:
-    Value() : raw(0) {} // Default to int 0
-    explicit Value(uint64_t rawData) : raw(rawData) {}
+    constexpr Value() : raw(0) {} // Default to int 0
+    explicit constexpr Value(uint64_t rawData) : raw(rawData) {}
 
     // --- Constructors ---
 
-    static Value fromInt(int64_t val) {
+    static constexpr Value fromInt(int64_t val) {
         return Value(static_cast<uint64_t>(val) << 1);
     }
 
@@ -49,17 +48,17 @@ public:
 
     // --- Type Checking ---
 
-    bool isRef() const {
+    constexpr bool isRef() const {
         return (raw & TAG_MASK) == REF_TAG;
     }
 
-    bool isInt() const {
+    constexpr bool isInt() const {
         return (raw & TAG_MASK) == PRIM_TAG;
     }
 
     // --- Accessors ---
 
-    int64_t asInt() const {
+    constexpr int64_t asInt() const {
         return static_cast<int64_t>(raw) >> 1;
     }
 
@@ -67,19 +66,19 @@ public:
         return reinterpret_cast<HeapObject*>(raw & ~TAG_MASK);
     }
 
-    uint64_t getRaw() const {
+    constexpr uint64_t getRaw() const {
         return raw;
     }
 
     // --- Helpers ---
     
-    bool isTruthy() const {
+    constexpr bool isTruthy() const {
         if (isInt()) return asInt() != 0;
         return true; 
     }
 
-    bool operator==(const Value& other) const { return raw == other.raw; }
-    bool operator!=(const Value& other) const { return raw != other.raw; }
+    constexpr bool operator==(const Value& other) const { return raw == other.raw; }
+    constexpr bool operator!=(const Value& other) const { return raw != other.raw; }
 };
 
 } // namespace VM

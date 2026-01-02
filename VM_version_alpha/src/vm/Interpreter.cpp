@@ -7,7 +7,6 @@
 
 namespace VM {
 
-// --- Helpers (Same as before) ---
 static inline int64_t popInt(ExecutionContext& ctx) {
     Value v = ctx.stack.pop();
     if (!v.isInt()) throw std::runtime_error("Type Error: Expected Integer");
@@ -81,13 +80,10 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
 
         uint16_t funcId = ctx.currentFunction->id;
 
-        // JIT Check
         if (jit && jit->hasNativeCode(funcId) && ctx.ip == 0) {
              typedef void (*NativeFunc)(JitState*);
              NativeFunc fastFunc = (NativeFunc)jit->getNativeAddress(funcId);
              
-             // Prepare Interface
-             // Ensure vector has space for JIT to push
              size_t initialSize = ctx.stack.size();
              ctx.stack.resize(initialSize + 1024);
              
@@ -99,52 +95,35 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              state.isHalted = 0;
              state.funcTable = jit->functionTable.data();
              
-             // Execute Native
              fastFunc(&state);
 
              if (state.hasError) {
                  throw std::runtime_error(ctx.errorMessage);
              }
 
-             // Sync Back
              uint64_t* begin = (uint64_t*)ctx.stack.data();
              
-             if (state.sp < begin) {
-                 // Safety check
-                 break;
-             }
+             if (state.sp < begin) break;
              
              size_t newSize = state.sp - begin;
              
-             if (newSize > ctx.stack.capacity()) {
-                 // Should not happen if reserved enough
-                 break;
-             }
+             if (newSize > ctx.stack.capacity()) break;
              
              ctx.stack.resize(newSize);
 
-             if (state.isHalted) {
-                 break;
-             }
+             if (state.isHalted) break;
              
-             // Check if we should exit VM (CallStack empty)
-             // We assume JIT executed RET which logically pops the frame
              if (!ctx.callStack.empty()) {
-                 // Simulate RET logic to clean up stack (pop locals, push return value)
                  Value retVal = Value::fromInt(0);
                  bool hasValue = (ctx.stack.size() > ctx.callStack.back().basePointer);
                  if (hasValue) retVal = ctx.stack.pop();
 
-
                  CallFrame frame = ctx.callStack.back();
                  ctx.callStack.pop_back();
                  
-                 // Resize stack to discard callee's locals/args
                  ctx.stack.resize(frame.basePointer);
-                 // Push return value if any
                  if (hasValue) ctx.stack.push(retVal);
 
-                 // Restore context
                  if (ctx.callStack.empty()) {
                      ctx.currentFunction = nullptr;
                  } else {
@@ -285,13 +264,15 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         }
         case OpCode::NEW_ARR: {
             int64_t size = popInt(ctx);
+            if (size < 0) throw std::runtime_error("Negative array size");
             ArrayObject* arr = ctx.heap->allocateArray(static_cast<uint32_t>(size), ctx.stack);
             for(auto& val : arr->data) val = Value::fromInt(0);
             ctx.stack.push(Value::fromPtr(arr));
             break;
         }
         case OpCode::NEW_ARR_LIT: {
-            uint16_t count = ctx.readU16();
+            uint32_t count = ctx.readU32();
+            if (ctx.stack.size() < count) throw std::runtime_error("Stack underflow for NEW_ARR_LIT");
             ArrayObject* arr = ctx.heap->allocateArray(count, ctx.stack);
             for (int i = count - 1; i >= 0; --i) arr->data[i] = ctx.stack.pop();
             ctx.stack.push(Value::fromPtr(arr));
@@ -316,6 +297,7 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
             uint16_t funcId = ctx.readU16();
             const Function* target = findFunction(ctx.program, funcId);
             if (!target) throw std::runtime_error("Function not found");
+            if (ctx.stack.size() < target->argsCount) throw std::runtime_error("Stack underflow for CALL arguments");
             size_t newBase = ctx.stack.size() - target->argsCount;
             ctx.callStack.push_back({target->id, ctx.ip, newBase});
             ctx.currentFunction = target;

@@ -25,10 +25,6 @@ void Arm64Emitter::mov(uint8_t xd, uint8_t xs) {
 
 // MOV xd, #imm
 void Arm64Emitter::mov_imm(uint8_t xd, uint64_t imm) {
-    // Simple implementation: 4 MOVZ/MOVK instructions worst case
-    // For now, let's implement just MOVZ for small values (16-bit)
-    // and expand later if needed.
-    
     // MOVZ xd, imm16, LSL #0 (0xD2800000)
     uint32_t inst = 0xD2800000;
     inst |= ((imm & 0xFFFF) << 5);
@@ -70,23 +66,35 @@ void Arm64Emitter::sub(uint8_t xd, uint8_t xn, uint8_t xm) {
 }
 
 // ADD xd, xn, #imm
-void Arm64Emitter::add_imm(uint8_t xd, uint8_t xn, uint16_t imm) {
-    // ADD (immediate) - 64-bit
-    uint32_t inst = 0x91000000;
-    inst |= ((static_cast<uint32_t>(imm) & 0xFFF) << 10);
-    inst |= (static_cast<uint32_t>(xn) << 5);
-    inst |= static_cast<uint32_t>(xd);
-    emit32(inst);
+void Arm64Emitter::add_imm(uint8_t xd, uint8_t xn, uint64_t imm) {
+    if (imm > 0xFFF) {
+        // Use x16 as scratch for large immediates
+        mov_imm(REG_X16, imm);
+        add(xd, xn, REG_X16);
+    } else {
+        // ADD (immediate) - 64-bit
+        uint32_t inst = 0x91000000;
+        inst |= ((static_cast<uint32_t>(imm) & 0xFFF) << 10);
+        inst |= (static_cast<uint32_t>(xn) << 5);
+        inst |= static_cast<uint32_t>(xd);
+        emit32(inst);
+    }
 }
 
 // SUB xd, xn, #imm
-void Arm64Emitter::sub_imm(uint8_t xd, uint8_t xn, uint16_t imm) {
-    // SUB (immediate) - 64-bit
-    uint32_t inst = 0xD1000000;
-    inst |= ((static_cast<uint32_t>(imm) & 0xFFF) << 10);
-    inst |= (static_cast<uint32_t>(xn) << 5);
-    inst |= static_cast<uint32_t>(xd);
-    emit32(inst);
+void Arm64Emitter::sub_imm(uint8_t xd, uint8_t xn, uint64_t imm) {
+    if (imm > 0xFFF) {
+        // Use x16 as scratch for large immediates
+        mov_imm(REG_X16, imm);
+        sub(xd, xn, REG_X16);
+    } else {
+        // SUB (immediate) - 64-bit
+        uint32_t inst = 0xD1000000;
+        inst |= ((static_cast<uint32_t>(imm) & 0xFFF) << 10);
+        inst |= (static_cast<uint32_t>(xn) << 5);
+        inst |= static_cast<uint32_t>(xd);
+        emit32(inst);
+    }
 }
 
 // MUL xd, xn, xm

@@ -22,6 +22,8 @@ constexpr uint8_t REG_X12 = 12;
 constexpr uint8_t REG_X13 = 13;
 constexpr uint8_t REG_X14 = 14;
 constexpr uint8_t REG_X15 = 15;
+constexpr uint8_t REG_X16 = 16; // Intra-procedure-call scratch register (IP0)
+constexpr uint8_t REG_X17 = 17; // Intra-procedure-call scratch register (IP1)
 constexpr uint8_t REG_X19 = 19; // Callee-saved (Good for VM state)
 constexpr uint8_t REG_X20 = 20; // Callee-saved
 constexpr uint8_t REG_X21 = 21; // Callee-saved
@@ -71,10 +73,10 @@ public:
     void add(uint8_t xd, uint8_t xn, uint8_t xm);
     // SUB xd, xn, xm
     void sub(uint8_t xd, uint8_t xn, uint8_t xm);
-    // ADD xd, xn, #imm (12-bit)
-    void add_imm(uint8_t xd, uint8_t xn, uint16_t imm);
-    // SUB xd, xn, #imm (12-bit)
-    void sub_imm(uint8_t xd, uint8_t xn, uint16_t imm);
+    // ADD xd, xn, #imm (handles large immediates)
+    void add_imm(uint8_t xd, uint8_t xn, uint64_t imm);
+    // SUB xd, xn, #imm (handles large immediates)
+    void sub_imm(uint8_t xd, uint8_t xn, uint64_t imm);
     
     // MUL xd, xn, xm
     void mul(uint8_t xd, uint8_t xn, uint8_t xm);

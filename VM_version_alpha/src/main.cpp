@@ -6,9 +6,15 @@
 #include "loader/BytecodeLoader.hpp"
 #include "vm/VirtualMachine.hpp"
 
+void printUsage() {
+    std::cerr << "Usage: vm <program.bin> [--no-jit]\n"
+              << "Options:\n"
+              << "  --no-jit    Disable JIT compilation (Interpreter only)\n";
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: vm <program.bin> [--no-jit]" << std::endl;
+        printUsage();
         return 1;
     }
 
@@ -19,22 +25,29 @@ int main(int argc, char* argv[]) {
         std::string arg = argv[i];
         if (arg == "--no-jit") {
             useJit = false;
+        } else if (arg == "--help" || arg == "-h") {
+            printUsage();
+            return 0;
+        } else if (arg[0] == '-') {
+            std::cerr << "Unknown option: " << arg << "\n";
+            printUsage();
+            return 1;
         } else {
             programFile = arg;
         }
     }
 
     if (programFile.empty()) {
-        std::cerr << "Error: No program file specified." << std::endl;
+        std::cerr << "Error: No program file specified.\n";
         return 1;
     }
 
-    std::cout << "============================================================" << std::endl;
-    std::cout << "                  CUSTOM VM v0.1 Alpha                      " << std::endl;
-    std::cout << "              (c) 2025 matmercs & ttema4                    " << std::endl;
-    std::cout << "============================================================" << std::endl;
-    std::cout << " File       : " << programFile << std::endl;
-    std::cout << " Mode       : " << (useJit ? "JIT Enabled" : "Interpreter Only") << std::endl;
+    std::cout << "============================================================\n"
+              << "                  CUSTOM VM v0.1 Alpha                      \n"
+              << "              (c) 2025 matmercs & ttema4                    \n"
+              << "============================================================\n"
+              << " File       : " << programFile << "\n"
+              << " Mode       : " << (useJit ? "JIT Enabled" : "Interpreter Only") << "\n";
 
     try {
         VM::Program prog = VM::BytecodeLoader::loadFromFile(programFile);
@@ -44,27 +57,27 @@ int main(int argc, char* argv[]) {
             totalCodeSize += f.code.size();
         }
 
-        std::cout << "------------------------------------------------------------" << std::endl;
-        std::cout << " Program Information" << std::endl;
-        std::cout << "------------------------------------------------------------" << std::endl;
-        std::cout << " Entry Point    : " << prog.entryPoint << std::endl;
-        std::cout << " Functions      : " << prog.functions.size() << std::endl;
-        std::cout << " Code Size      : " << totalCodeSize << " bytes" << std::endl;
+        std::cout << "------------------------------------------------------------\n"
+                  << " Program Information\n"
+                  << "------------------------------------------------------------\n"
+                  << " Entry Point    : " << prog.entryPoint << "\n"
+                  << " Functions      : " << prog.functions.size() << "\n"
+                  << " Code Size      : " << totalCodeSize << " bytes\n";
 
         VM::VirtualMachine vm;
         vm.setJitEnabled(useJit);
 
         if (useJit) {
-            std::cout << "------------------------------------------------------------" << std::endl;
-            std::cout << " JIT Compilation" << std::endl;
-            std::cout << "------------------------------------------------------------" << std::endl;
+            std::cout << "------------------------------------------------------------\n"
+                      << " JIT Compilation\n"
+                      << "------------------------------------------------------------\n";
         }
         
         vm.loadProgram(prog);
 
-        std::cout << "------------------------------------------------------------" << std::endl;
-        std::cout << " Program Output" << std::endl;
-        std::cout << "------------------------------------------------------------" << std::endl;
+        std::cout << "------------------------------------------------------------\n"
+                  << " Program Output\n"
+                  << "------------------------------------------------------------\n";
 
         auto start = std::chrono::high_resolution_clock::now();
         vm.run();
@@ -73,24 +86,24 @@ int main(int argc, char* argv[]) {
         std::chrono::duration<double> elapsed = end - start;
         double seconds = elapsed.count();
 
-        std::cout << "\n============================================================" << std::endl;
-        std::cout << " Execution Statistics" << std::endl;
-        std::cout << "============================================================" << std::endl;
+        std::cout << "\n============================================================\n"
+                  << " Execution Statistics\n"
+                  << "============================================================\n";
         if (seconds < 1.0) {
-             std::cout << " Time       : " << std::fixed << std::setprecision(3) << (seconds * 1000) << " ms" << std::endl;
+             std::cout << " Time       : " << std::fixed << std::setprecision(3) << (seconds * 1000) << " ms\n";
         } else {
-             std::cout << " Time       : " << std::fixed << std::setprecision(4) << seconds << " s" << std::endl;
+             std::cout << " Time       : " << std::fixed << std::setprecision(4) << seconds << " s\n";
         }
-        std::cout << " Exit Code  : 0" << std::endl;
-        std::cout << "============================================================" << std::endl;
+        std::cout << " Exit Code  : 0\n"
+                  << "============================================================\n";
 
     } catch (const std::exception& e) {
-        std::cout << "\n============================================================" << std::endl;
-        std::cout << " Execution Failed" << std::endl;
-        std::cout << "============================================================" << std::endl;
-        std::cout << " Error      : " << e.what() << std::endl;
-        std::cout << " Exit Code  : 1" << std::endl;
-        std::cout << "============================================================" << std::endl;
+        std::cerr << "\n============================================================\n"
+                  << " Execution Failed\n"
+                  << "============================================================\n"
+                  << " Error      : " << e.what() << "\n"
+                  << " Exit Code  : 1\n"
+                  << "============================================================\n";
         return 1;
     }
     

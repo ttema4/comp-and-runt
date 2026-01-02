@@ -37,10 +37,6 @@ bool PeepholePass::run(ControlFlowGraph& cfg) {
             if (isComparison(insts[i].op) && (i + 1 < insts.size())) {
                 auto& next = insts[i+1];
                 if (!next.isDead && next.op == OpCode::JZ) {
-                    // Found it! Convert JZ to JMP_COND
-                    // Arg1: Jump Target (from JZ)
-                    // Arg2: Condition Code (from CMP)
-                    
                     Value target = next.arg.value();
                     Value condCode = Value::fromInt(static_cast<int64_t>(insts[i].op));
                     
@@ -54,7 +50,7 @@ bool PeepholePass::run(ControlFlowGraph& cfg) {
                     insts[i].isDead = true;
                     
                     changed = true;
-                    continue; // Skip processing the now-dead CMP
+                    continue;
                 }
             }
 
@@ -65,7 +61,6 @@ bool PeepholePass::run(ControlFlowGraph& cfg) {
                 auto& opInst = insts[i+2];
                 
                 if (!second.isDead && second.op == OpCode::LOAD_CONST && !opInst.isDead) {
-                    // Check if third instruction is a foldable binary op
                     bool isFoldable = (opInst.op == OpCode::ADD || 
                                        opInst.op == OpCode::SUB || 
                                        opInst.op == OpCode::MUL);
@@ -82,16 +77,14 @@ bool PeepholePass::run(ControlFlowGraph& cfg) {
                             default: break;
                         }
                         
-                        // Replace the OP with LOAD_CONST result
                         opInst.op = OpCode::LOAD_CONST;
                         opInst.arg = Value::fromInt(result);
                         
-                        // Kill the first two loads
                         insts[i].isDead = true;
                         second.isDead = true;
                         
                         changed = true;
-                        i += 1; // Skip the next dead instruction
+                        i += 1;
                         continue;
                     }
                 }

@@ -55,7 +55,9 @@ int64_t jit_helper_new_arr_lit(JitState* state, int64_t count) {
         ctx->stack.setJitTop(nullptr);
         
         Value* sp = (Value*)state->sp;
-        if (sp - count < ctx->stack.data()) throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
+        if (sp - count < ctx->stack.data()) {
+             throw std::runtime_error("Stack underflow for NEW_ARR_LIT");
+        }
 
         for (int i = 0; i < count; ++i) {
             arr->data[i] = *(sp - count + i);

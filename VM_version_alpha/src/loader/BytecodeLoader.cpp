@@ -12,7 +12,9 @@ Program BytecodeLoader::loadFromFile(const std::string& filename) {
     }
 
     BytecodeHeader header;
-    file.read(reinterpret_cast<char*>(&header), sizeof(header));
+    if (!file.read(reinterpret_cast<char*>(&header), sizeof(header))) {
+        throw std::runtime_error("Failed to read header");
+    }
     
     const char expectedMagic[] = {'P', 'R', 'O', 'G'};
     if (std::memcmp(&header.magic, expectedMagic, 4) != 0) {
@@ -24,7 +26,13 @@ Program BytecodeLoader::loadFromFile(const std::string& filename) {
 
     for (uint32_t i = 0; i < header.funcCount; ++i) {
         FunctionHeader fHeader;
-        file.read(reinterpret_cast<char*>(&fHeader), sizeof(fHeader));
+        if (!file.read(reinterpret_cast<char*>(&fHeader), sizeof(fHeader))) {
+            throw std::runtime_error("Failed to read function header");
+        }
+
+        if (fHeader.localsCount < fHeader.argsCount) {
+            throw std::runtime_error("Invalid function definition: locals < args");
+        }
 
         Function func;
         func.id = fHeader.id;
@@ -32,10 +40,15 @@ Program BytecodeLoader::loadFromFile(const std::string& filename) {
         func.localsCount = fHeader.localsCount;
         
         func.code.resize(fHeader.codeSize);
-        file.read(reinterpret_cast<char*>(func.code.data()), fHeader.codeSize);
+        if (!file.read(reinterpret_cast<char*>(func.code.data()), fHeader.codeSize)) {
+            throw std::runtime_error("Failed to read bytecode");
+        }
         
         prog.functions.push_back(func);
     }
+
+    // Check for EOF? Not strictly necessary, but good practice.
+    // But we might have extra data (debug info etc) so we ignore it.
 
     return prog;
 }

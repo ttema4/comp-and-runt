@@ -15,8 +15,14 @@ VirtualMachine::~VirtualMachine() {
 void VirtualMachine::loadProgram(const Program& prog) {
     program = prog;
     // Reset context
-    if (mainContext) delete mainContext;
-    if (jit) delete jit;
+    if (mainContext) {
+        delete mainContext;
+        mainContext = nullptr;
+    }
+    if (jit) {
+        delete jit;
+        jit = nullptr;
+    }
     
     mainContext = new ExecutionContext(&heap, &program);
     

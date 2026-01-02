@@ -7,16 +7,25 @@ void Stack::push(Value v) {
 }
 
 Value Stack::pop() {
+    if (stack_data.empty()) {
+        throw std::runtime_error("Stack underflow");
+    }
     Value v = stack_data.back();
     stack_data.pop_back();
     return v;
 }
 
 Value Stack::peek(size_t offset) const {
+    if (offset >= stack_data.size()) {
+        throw std::runtime_error("Stack peek out of bounds");
+    }
     return stack_data[stack_data.size() - 1 - offset];
 }
 
 Value& Stack::at(size_t index) {
+    if (index >= stack_data.size()) {
+        throw std::runtime_error("Stack access out of bounds");
+    }
     return stack_data[index];
 }
 

@@ -14,14 +14,9 @@ Heap::~Heap() {
 }
 
 ArrayObject* Heap::allocateArray(uint32_t length, Stack& stack) {
-    // Check Threshold
     if (objects.size() >= gcThreshold) {
-        // Trigger GC
         GarbageCollector::run(*this, stack, gcVerbose);
         
-        // Adaptive Threshold Logic:
-        // If after GC we are still very full (e.g. > 75% of threshold), 
-        // it means we have a lot of live objects. Increase threshold to avoid thrashing.
         if (objects.size() > gcThreshold * 0.75) {
             size_t oldThreshold = gcThreshold;
             gcThreshold = objects.size() * 2 + 10; 
@@ -40,16 +35,13 @@ ArrayObject* Heap::allocateArray(uint32_t length, Stack& stack) {
 size_t Heap::sweep() {
     size_t initialSize = objects.size();
 
-    // Use erase-remove idiom
     auto it = std::remove_if(objects.begin(), objects.end(), [](HeapObject* obj) {
         if (!obj->marked) {
-            // Unmarked object: it is garbage
             delete obj;
-            return true; // Remove from vector
+            return true;
         } else {
-            // Marked object: keep it, but reset mark for next GC cycle
             obj->marked = false;
-            return false; // Keep in vector
+            return false;
         }
     });
 
