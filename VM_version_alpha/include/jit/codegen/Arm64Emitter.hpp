@@ -10,6 +10,7 @@ constexpr uint8_t REG_X0 = 0;  // Argument / Result
 constexpr uint8_t REG_X1 = 1;  // Argument
 constexpr uint8_t REG_X2 = 2;
 constexpr uint8_t REG_X3 = 3;  // Argument
+constexpr uint8_t REG_X4 = 4;
 constexpr uint8_t REG_X19 = 19; // Callee-saved (Good for VM state)
 constexpr uint8_t REG_X20 = 20; // Callee-saved
 constexpr uint8_t REG_X21 = 21; // Callee-saved

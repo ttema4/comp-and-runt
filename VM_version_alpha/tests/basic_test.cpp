@@ -29,18 +29,19 @@ void emit16(std::vector<uint8_t>& code, uint16_t val) {
     for (int i = 0; i < 2; ++i) code.push_back(bytes[i]);
 }
 
-void run_test_program(Program& prog, std::function<void(ExecutionContext&)> verify) {
-    Heap heap;
-    ExecutionContext ctx(&heap, &prog);
-    Interpreter interpreter;
-    interpreter.run(ctx);
-    verify(ctx);
+void run_test_program(const Program& prog, std::function<void(ExecutionContext&)> verify) {
+    VirtualMachine vm;
+    vm.loadProgram(prog);
+    vm.run();
+    if (vm.getMainContext()) {
+        verify(*vm.getMainContext());
+    }
 }
 
 // --- Tests ---
 
 void test_stack_ops() {
-    std::cout << "[Test] Stack Ops (POP)... ";
+    std::cout << "[Test] Stack Ops (POP)... \n";
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -64,7 +65,7 @@ void test_stack_ops() {
 }
 
 void test_math_basic() {
-    std::cout << "[Test] Math Basic (ADD, SUB)... ";
+    std::cout << "[Test] Math Basic (ADD, SUB)... \n";
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -93,7 +94,7 @@ void test_math_basic() {
 }
 
 void test_math_advanced() {
-    std::cout << "[Test] Math Advanced (MUL, DIV, MOD)... ";
+    std::cout << "[Test] Math Advanced (MUL, DIV, MOD)... \n";
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -126,7 +127,7 @@ void test_math_advanced() {
 }
 
 void test_comparisons_all() {
-    std::cout << "[Test] Comparisons (EQ, NE, LT, LE, GT, GE)... ";
+    std::cout << "[Test] Comparisons (EQ, NE, LT, LE, GT, GE)... \n";
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -188,7 +189,7 @@ void test_comparisons_all() {
 }
 
 void test_control_flow_jmp() {
-    std::cout << "[Test] Control Flow JMP... ";
+    std::cout << "[Test] Control Flow JMP... \n";
     // 0: JMP +9 (5 bytes) -> Target 14
     // 5: LOAD_CONST 999 (9 bytes) (Skipped)
     // 14: LOAD_CONST 1 (9 bytes)
@@ -217,7 +218,7 @@ void test_control_flow_jmp() {
 }
 
 void test_control_flow_jz() {
-    std::cout << "[Test] Control Flow JZ... ";
+    std::cout << "[Test] Control Flow JZ... \n";
     // 0: LOAD_CONST 0 (9 bytes)
     // 9: JZ +9 (5 bytes) -> Target 14 + 9 = 23
     // 14: LOAD_CONST 999 (9 bytes)
@@ -248,7 +249,7 @@ void test_control_flow_jz() {
 }
 
 void test_arrays_basic() {
-    std::cout << "[Test] Arrays Basic (NEW, SET, GET, LEN)... ";
+    std::cout << "[Test] Arrays Basic (NEW, SET, GET, LEN)... \n";
     
     Function func;
     func.id = 0;
@@ -298,7 +299,7 @@ void test_arrays_basic() {
 }
 
 void test_arrays_literal() {
-    std::cout << "[Test] Arrays Literal (NEW_ARR_LIT)... ";
+    std::cout << "[Test] Arrays Literal (NEW_ARR_LIT)... \n";
     
     Function func;
     func.id = 0;
@@ -334,7 +335,7 @@ void test_arrays_literal() {
 }
 
 void test_arrays_literal_underflow() {
-    std::cout << "[Test] Arrays Literal Underflow... ";
+    std::cout << "[Test] Arrays Literal Underflow... \n";
     
     Function func;
     func.id = 0;
@@ -366,7 +367,7 @@ void test_arrays_literal_underflow() {
 }
 
 void test_jump_out_of_bounds() {
-    std::cout << "[Test] Jump Out of Bounds... ";
+    std::cout << "[Test] Jump Out of Bounds... \n";
     
     Function func;
     func.id = 0;
@@ -395,7 +396,7 @@ void test_jump_out_of_bounds() {
 }
 
 void test_invalid_var_access() {
-    std::cout << "[Test] Invalid Variable Access... ";
+    std::cout << "[Test] Invalid Variable Access... \n";
     
     Function func;
     func.id = 0;
@@ -424,7 +425,7 @@ void test_invalid_var_access() {
 }
 
 void test_call_ret() {
-    std::cout << "[Test] CALL/RET... ";
+    std::cout << "[Test] CALL/RET... \n";
     
     Function mainFunc;
     mainFunc.id = 0;
@@ -453,7 +454,7 @@ void test_call_ret() {
 }
 
 void test_intrinsic_sqrt() {
-    std::cout << "[Test] Intrinsic SQRT(144)... ";
+    std::cout << "[Test] Intrinsic SQRT(144)... \n";
 
     Function func;
     func.id = 0;
@@ -479,7 +480,7 @@ void test_intrinsic_sqrt() {
 }
 
 void test_intrinsic_print() {
-    std::cout << "[Test] Intrinsic PRINT... ";
+    std::cout << "[Test] Intrinsic PRINT... \n";
 
     Function func;
     func.id = 0;

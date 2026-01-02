@@ -88,16 +88,23 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              
              // Prepare Interface
              // Ensure vector has space for JIT to push
-             ctx.stack.reserve(ctx.stack.size() + 1024);
+             size_t initialSize = ctx.stack.size();
+             ctx.stack.resize(initialSize + 1024);
              
              JitState state;
-             state.sp = (uint64_t*)(ctx.stack.data() + ctx.stack.size());
+             state.sp = (uint64_t*)(ctx.stack.data() + initialSize);
              state.locals = (uint64_t*)(ctx.stack.data() + ctx.callStack.back().basePointer);
              state.ctx = &ctx;
+             state.hasError = 0;
+             state.isHalted = 0;
              
              // Execute Native
              fastFunc(&state);
-             
+
+             if (state.hasError) {
+                 throw std::runtime_error(ctx.errorMessage);
+             }
+
              // Sync Back
              uint64_t* begin = (uint64_t*)ctx.stack.data();
              
@@ -114,13 +121,28 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              }
              
              ctx.stack.resize(newSize);
+
+             if (state.isHalted) {
+                 break;
+             }
              
              // Check if we should exit VM (CallStack empty)
              // We assume JIT executed RET which logically pops the frame
              if (!ctx.callStack.empty()) {
+                 // Simulate RET logic to clean up stack (pop locals, push return value)
+                 Value retVal = Value::fromInt(0);
+                 bool hasValue = (ctx.stack.size() > ctx.callStack.back().basePointer);
+                 if (hasValue) retVal = ctx.stack.pop();
+
+
                  CallFrame frame = ctx.callStack.back();
                  ctx.callStack.pop_back();
                  
+                 // Resize stack to discard callee's locals/args
+                 ctx.stack.resize(frame.basePointer);
+                 // Push return value if any
+                 if (hasValue) ctx.stack.push(retVal);
+
                  // Restore context
                  if (ctx.callStack.empty()) {
                      ctx.currentFunction = nullptr;
@@ -155,11 +177,17 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         case OpCode::LOAD_CONST: ctx.stack.push(Value::fromInt(ctx.readI64())); break;
         case OpCode::LOAD_VAR: {
             uint16_t idx = ctx.readU16();
+            if (idx >= ctx.currentFunction->localsCount) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
             ctx.stack.push(ctx.stack.at(ctx.callStack.back().basePointer + idx));
             break;
         }
         case OpCode::STORE_VAR: {
             uint16_t idx = ctx.readU16();
+            if (idx >= ctx.currentFunction->localsCount) {
+                throw std::runtime_error("Invalid variable index: " + std::to_string(idx));
+            }
             Value val = ctx.stack.pop();
             ctx.stack.at(ctx.callStack.back().basePointer + idx) = val;
             break;
@@ -235,14 +263,22 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         }
         case OpCode::JMP: {
             int32_t offset = ctx.readI32();
-            ctx.ip = static_cast<size_t>(static_cast<int64_t>(ctx.ip) + offset);
+            int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+            if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                throw std::runtime_error("Jump target out of bounds");
+            }
+            ctx.ip = static_cast<size_t>(newIp);
             break;
         }
         case OpCode::JZ: {
             int32_t offset = ctx.readI32();
             Value cond = ctx.stack.pop();
             if (cond.asInt() == 0) {
-                ctx.ip = static_cast<size_t>(static_cast<int64_t>(ctx.ip) + offset);
+                int64_t newIp = static_cast<int64_t>(ctx.ip) + offset;
+                if (newIp < 0 || newIp >= static_cast<int64_t>(ctx.currentFunction->code.size())) {
+                    throw std::runtime_error("Jump target out of bounds");
+                }
+                ctx.ip = static_cast<size_t>(newIp);
             }
             break;
         }

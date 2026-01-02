@@ -14,6 +14,8 @@ public:
 
     void loadProgram(const Program& prog);
     void run();
+    
+    ExecutionContext* getMainContext() const { return mainContext; }
 
 private:
     Program program;

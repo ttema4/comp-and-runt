@@ -27,6 +27,9 @@ struct ExecutionContext {
     // Registers
     size_t ip = 0; // Instruction Pointer (index into current function's code)
     
+    // Error State
+    std::string errorMessage;
+
     // Memory
     Heap* heap = nullptr; // Shared heap reference
 

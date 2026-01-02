@@ -33,11 +33,7 @@ void VirtualMachine::run() {
         return;
     }
     
-    try {
-        interpreter.run(*mainContext, jit);
-    } catch (const std::exception& e) {
-        std::cerr << "Runtime Error: " << e.what() << std::endl;
-    }
+    interpreter.run(*mainContext, jit);
 }
 
 } // namespace VM

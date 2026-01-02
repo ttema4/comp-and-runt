@@ -15,7 +15,7 @@ struct HeapObject {
 
     // Traverse children references
     // Marked const because it doesn't modify the object itself, only inspects it.
-    virtual void scan(std::function<void(HeapObject*)> marker) const {}
+    virtual void scan(std::function<void(HeapObject*)> _) const {}
 };
 
 // Array object: stores Values

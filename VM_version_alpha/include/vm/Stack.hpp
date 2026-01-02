@@ -27,8 +27,12 @@ public:
     std::vector<Value>::iterator begin();
     std::vector<Value>::iterator end();
 
+    // JIT Synchronization
+    void setJitTop(Value* ptr) { jitTop = ptr; }
+
 private:
     std::vector<Value> stack_data; // Renamed to avoid confusion
+    Value* jitTop = nullptr;
 };
 
 } // namespace VM

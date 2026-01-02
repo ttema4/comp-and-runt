@@ -20,6 +20,8 @@ struct JitState {
     uint64_t* sp;
     uint64_t* locals;
     ExecutionContext* ctx;
+    uint64_t hasError;
+    uint64_t isHalted;
 };
 
 class JitCompiler {

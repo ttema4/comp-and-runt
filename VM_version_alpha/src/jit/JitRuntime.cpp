@@ -1,120 +1,122 @@
 #include "vm/ExecutionContext.hpp"
 #include "memory/Heap.hpp"
+#include "jit/JitCompiler.hpp"
 #include <iostream>
 #include <vector>
+#include <cmath>
+#include <stdexcept>
 
 namespace VM::JIT::Runtime {
 
 extern "C" {
 
 // --- Debug / IO ---
-void jit_helper_print(int64_t val) {
-    // Tagged pointer decoding: LSB is tag.
-    // If tag=0 (Int), val >> 1.
-    // If tag=1 (Ptr), print address.
-    if ((val & 1) == 0) {
-        std::cout << (val >> 1) << std::endl;
-    } else {
-        std::cout << "<Ref: " << std::hex << (val & ~1) << ">" << std::dec << std::endl;
+void jit_helper_print(JitState* state, int64_t val) {
+    try {
+        if ((val & 1) == 0) {
+            std::cout << (val >> 1) << std::endl;
+        } else {
+            std::cout << "<Ref: " << std::hex << (val & ~1) << ">" << std::dec << std::endl;
+        }
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
     }
 }
 
 // --- Arrays ---
 
-// NEW_ARR (size on stack) -> Ref
-int64_t jit_helper_new_arr(ExecutionContext* ctx, int64_t sizeRaw) {
-    int64_t size = sizeRaw >> 1; // Untag
-    // std::cout << "DEBUG: Allocating array size " << size << std::endl;
-    if (size < 0) {
-        std::cerr << "Runtime Error: Negative array size" << std::endl;
-        exit(1);
+int64_t jit_helper_new_arr(JitState* state, int64_t sizeRaw) {
+    try {
+        ExecutionContext* ctx = state->ctx;
+        int64_t size = sizeRaw >> 1; 
+        if (size < 0) throw std::runtime_error("Runtime Error: Negative array size");
+        
+        ctx->stack.setJitTop((Value*)state->sp);
+        ArrayObject* arr = ctx->heap->allocateArray(static_cast<uint32_t>(size), ctx->stack);
+        ctx->stack.setJitTop(nullptr);
+        
+        for(auto& v : arr->data) v = Value::fromInt(0);
+        int64_t res = Value::fromPtr(arr).getRaw();
+        return res;
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
+        return 0;
     }
-    
-    ArrayObject* arr = ctx->heap->allocateArray(static_cast<uint32_t>(size), ctx->stack);
-    
-    // Init with 0
-    for(auto& v : arr->data) v = Value::fromInt(0);
-    
-    return Value::fromPtr(arr).getRaw();
 }
 
-// NEW_ARR_LIT (count passed, elements on stack)
-int64_t jit_helper_new_arr_lit(ExecutionContext* ctx, int64_t count) {
-    // Elements are on the stack. JIT should have pushed them?
-    // Wait, JIT calling convention: 
-    // Arguments are passed in registers or stack?
-    // Our JIT emits pushes to ctx->stack before calling helper.
-    // So 'count' elements are at the top of ctx->stack.
-    
-    if (ctx->stack.size() < (size_t)count) {
-        std::cerr << "Runtime Error: Stack underflow in NEW_ARR_LIT" << std::endl;
-        exit(1);
+int64_t jit_helper_new_arr_lit(JitState* state, int64_t count) {
+    try {
+        ExecutionContext* ctx = state->ctx;
+        ctx->stack.setJitTop((Value*)state->sp);
+        ArrayObject* arr = ctx->heap->allocateArray((uint32_t)count, ctx->stack);
+        ctx->stack.setJitTop(nullptr);
+        
+        Value* sp = (Value*)state->sp;
+        if (sp - count < ctx->stack.data()) throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
+
+        for (int i = 0; i < count; ++i) {
+            arr->data[i] = *(sp - count + i);
+        }
+        return Value::fromPtr(arr).getRaw();
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
+        return 0;
     }
-    
-    ArrayObject* arr = ctx->heap->allocateArray((uint32_t)count, ctx->stack);
-    
-    // Pop elements from stack (reverse order)
-    // We access ctx->stack directly.
-    for (int i = (int)count - 1; i >= 0; --i) {
-        // We need to pop.
-        // Stack::pop() returns Value.
-        arr->data[i] = ctx->stack.pop();
-    }
-    
-    return Value::fromPtr(arr).getRaw();
 }
 
-int64_t jit_helper_get_el(int64_t arrRaw, int64_t idxRaw) {
-    if ((arrRaw & 1) == 0) {
-        std::cerr << "Type Error: Expected Array Reference" << std::endl;
-        exit(1);
+int64_t jit_helper_get_el(JitState* state, int64_t arrRaw, int64_t idxRaw) {
+    try {
+        if ((arrRaw & 1) == 0) throw std::runtime_error("Type Error: Expected Array Reference");
+        ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
+        int64_t idx = idxRaw >> 1;
+        if (idx < 0 || idx >= (int64_t)arr->length) throw std::runtime_error("Runtime Error: Index out of bounds");
+        return arr->data[idx].getRaw();
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
+        return 0;
     }
-    
-    ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
-    int64_t idx = idxRaw >> 1; // Untag
-    
-    if (idx < 0 || idx >= (int64_t)arr->length) {
-        std::cerr << "Runtime Error: Index out of bounds " << idx << std::endl;
-        exit(1);
-    }
-    
-    return arr->data[idx].getRaw();
 }
 
-void jit_helper_set_el(int64_t arrRaw, int64_t idxRaw, int64_t valRaw) {
-    if ((arrRaw & 1) == 0) {
-        std::cerr << "Type Error: Expected Array Reference" << std::endl;
-        exit(1);
+void jit_helper_set_el(JitState* state, int64_t arrRaw, int64_t idxRaw, int64_t valRaw) {
+    try {
+        if ((arrRaw & 1) == 0) throw std::runtime_error("Type Error: Expected Array Reference");
+        ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
+        int64_t idx = idxRaw >> 1;
+        if (idx < 0 || idx >= (int64_t)arr->length) throw std::runtime_error("Runtime Error: Index out of bounds");
+        arr->data[idx] = Value(valRaw);
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
     }
-    ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
-    int64_t idx = idxRaw >> 1;
-    
-    if (idx < 0 || idx >= (int64_t)arr->length) {
-        std::cerr << "Runtime Error: Index out of bounds" << std::endl;
-        exit(1);
-    }
-    
-    arr->data[idx] = Value(valRaw);
 }
 
-// --- Math Helpers (SQRT) ---
-int64_t jit_helper_sqrt(int64_t valRaw) {
-    int64_t val = valRaw >> 1;
-    if (val < 0) {
-        std::cerr << "Runtime Error: SQRT negative" << std::endl;
-        exit(1);
+int64_t jit_helper_sqrt(JitState* state, int64_t valRaw) {
+    try {
+        int64_t val = valRaw >> 1;
+        if (val < 0) throw std::runtime_error("Runtime Error: SQRT negative");
+        int64_t res = (int64_t)std::ceil(std::sqrt(val));
+        return Value::fromInt(res).getRaw();
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
+        return 0;
     }
-    int64_t res = (int64_t)std::ceil(std::sqrt(val));
-    return Value::fromInt(res).getRaw();
 }
 
-int64_t jit_helper_len(int64_t arrRaw) {
-    if ((arrRaw & 1) == 0) {
-        std::cerr << "Type Error: Expected Array Reference" << std::endl;
-        exit(1);
+int64_t jit_helper_len(JitState* state, int64_t arrRaw) {
+    try {
+        if ((arrRaw & 1) == 0) throw std::runtime_error("Type Error: Expected Array Reference");
+        ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
+        return Value::fromInt(arr->length).getRaw();
+    } catch (const std::exception& e) {
+        state->hasError = 1;
+        state->ctx->errorMessage = e.what();
+        return 0;
     }
-    ArrayObject* arr = reinterpret_cast<ArrayObject*>(arrRaw & ~1);
-    return Value::fromInt(arr->length).getRaw();
 }
 
 }
