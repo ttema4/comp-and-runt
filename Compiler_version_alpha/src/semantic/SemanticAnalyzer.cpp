@@ -45,6 +45,9 @@ namespace Compiler {
             }
 
             // block
+            if (func->body) {
+                analyzeStatement(func->body.get());
+            }
             scopeStorage.push_back(std::make_unique<Scope>(currentScope));
             currentScope = scopeStorage.back().get();
         }
@@ -296,11 +299,6 @@ namespace Compiler {
     }
 
     bool SemanticAnalyzer::canAssign(Type *target, Type *value) {
-        // Array compatibility
-        if (target->isArray() != value->isArray()) {
-            return false;
-        }
-
         // Same type → OK
         if (target->getBaseType() == value->getBaseType()) {
             return true;
@@ -317,10 +315,6 @@ namespace Compiler {
     }
 
     Type *SemanticAnalyzer::unifyBinaryTypes(Type *left, Type *right, int line) {
-        if (left->isArray() || right->isArray()) {
-            error(line, "Invalid binary operation on array type");
-        }
-
         TokenType l = left->getBaseType();
         TokenType r = right->getBaseType();
 
