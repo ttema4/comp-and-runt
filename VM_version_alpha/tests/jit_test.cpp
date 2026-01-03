@@ -42,6 +42,10 @@ void run_test_program(const Program& prog, std::function<void(ExecutionContext&)
 // --- Tests ---
 
 void test_jit_arithmetic() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Arithmetic (Reg Alloc Check)... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
     std::cout << "[Test] JIT Arithmetic (Reg Alloc Check)... " << std::endl;
     Function func;
     func.id = 0;
@@ -71,6 +75,10 @@ void test_jit_arithmetic() {
 }
 
 void test_jit_loop() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Loop (Sum 1..10)... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
     std::cout << "[Test] JIT Loop (Sum 1..10)... " << std::endl;
     Function func;
     func.id = 0;
@@ -133,7 +141,11 @@ void test_jit_loop() {
     std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_spill() {
+void test_jit_register_spill() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Register Spill (Stack Cache Stress)... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
     std::cout << "[Test] JIT Register Spill (Stack Cache Stress)... " << std::endl;
     Function func;
     func.id = 0;
@@ -166,6 +178,10 @@ void test_jit_spill() {
 }
 
 void test_jit_call() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Function Call... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
     std::cout << "[Test] JIT Function Call... " << std::endl;
     
     // Function 1: Add(a, b) -> a + b
@@ -204,6 +220,10 @@ void test_jit_call() {
 }
 
 void test_jit_recursion() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Recursion (Factorial)... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
     std::cout << "[Test] JIT Recursion (Factorial)... " << std::endl;
     
     // Function 1: Fact(n)
@@ -265,7 +285,7 @@ int main() {
     try {
         test_jit_arithmetic();
         test_jit_loop();
-        test_jit_spill();
+        test_jit_register_spill();
         test_jit_call();
         test_jit_recursion();
         std::cout << "All JIT tests passed!" << std::endl;

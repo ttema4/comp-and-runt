@@ -26,6 +26,8 @@ void VirtualMachine::loadProgram(const Program& prog) {
     
     mainContext = new ExecutionContext(&heap, &program);
     
+    // Only enable JIT on ARM64
+#if defined(__aarch64__) || defined(_M_ARM64)
     if (jitEnabled) {
         jit = new JitCompiler(program);
         // Compile ALL functions
@@ -33,6 +35,13 @@ void VirtualMachine::loadProgram(const Program& prog) {
             jit->compileFunction(func.id);
         }
     }
+#else
+    // Disable JIT on non-ARM64 platforms to prevent SegFaults
+    if (jitEnabled) {
+        std::cerr << "Warning: JIT is only supported on ARM64. Falling back to Interpreter." << std::endl;
+        jitEnabled = false;
+    }
+#endif
 }
 
 void VirtualMachine::run() {
