@@ -1,6 +1,3 @@
-# ВАЖНО 
-1. У нас есть неявное преобразования int -> long (обртаное неопределено - UB - звонок вашей бабушке)
-
 # Build:
 ```bash
 cmake -B build && cmake --build build
@@ -13,7 +10,7 @@ cmake -B build && cmake --build build
     ```
     *Например:*
     ```bash
-    ./build/bin/vm bin-codes/task1.bin
+    ./build/bin/vm common/examples/bin/task1.bin
     ```
 
 
@@ -21,3 +18,7 @@ cmake -B build && cmake --build build
 ```bash
 cd build && ctest
 ```
+
+# Bytecode Standart
+[Описание стандарта байткода](common/docs/BYTECODE.md)
+

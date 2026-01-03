@@ -14,8 +14,6 @@ Makefile
 *.a
 *.lib
 *.dylib
-bin/
-lib/
 
 .DS_Store
 .vscode/
