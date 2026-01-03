@@ -98,22 +98,7 @@ namespace Compiler {
         return false;
     }
 
-    std::filesystem::path Generator::makeOutDir() const {
-        std::filesystem::path cwd = std::filesystem::current_path();
-        std::filesystem::path parentDir = cwd.parent_path();
-        std::filesystem::path out = parentDir / "build";
-
-        std::error_code ec;
-        std::filesystem::create_directories(out, ec);
-
-        if (ec) {
-            throw std::runtime_error("Failed to create or access build directory: " + ec.message());
-        }
-
-        return out;
-    }
-
-    void Generator::generate(Program *program) {
+    void Generator::generate(Program *program, const std::string& outputPath) {
         if (!program) throw std::runtime_error("Program is null");
 
         std::vector<FunctionInfo> funcs;
@@ -176,9 +161,17 @@ namespace Compiler {
         }
 
         // Save binary output
-        std::filesystem::path out = makeOutDir();
-        std::filesystem::path binPath = out / "program.bin";
-        BytecodeEmitter::saveBin(funcs, binPath.string(), 0);
+        std::filesystem::path binPath(outputPath);
+        try {
+            if (binPath.has_parent_path()) {
+                std::filesystem::create_directories(binPath.parent_path());
+            }
+
+            BytecodeEmitter::saveBin(funcs, binPath.string(), 0);
+
+        } catch (const std::filesystem::filesystem_error& e) {
+            throw std::runtime_error("Failed to create output directory or file: " + std::string(e.what()));
+        }
     }
 
     void Generator::compileFunction(const std::string &name,

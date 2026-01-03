@@ -20,9 +20,28 @@ int main(int argc, char *argv[]) {
     std::cout << "   (c) 2025 OrlovVl & dev1lfreak     " << std::endl;
     std::cout << "============================================================" << std::endl;
 
-    // Parse source code
     try {
-        std::string sourceCode = Compiler::readFile(argv[1]);
+        std::string sourcePath = argv[1];
+        std::string outputPath;
+
+        if (argc >= 3) {
+            outputPath = argv[2];
+            std::filesystem::path p(outputPath);
+
+            if (p.has_extension() && p.extension() != ".bin") {
+                throw std::runtime_error("Invalid output file extension: '" + p.extension().string() +
+                                         "'. Expected '.bin'");
+            }
+
+            if (!p.has_extension()) {
+                outputPath += ".bin";
+            }
+        } else {
+            std::filesystem::path p(sourcePath);
+            outputPath = p.filename().replace_extension(".bin").string();
+        }
+
+        std::string sourceCode = Compiler::readFile(sourcePath);
 
         // Lexical and syntactic analysis
         Compiler::Tokenizer parserTokenizer(sourceCode.c_str());
@@ -38,12 +57,12 @@ int main(int argc, char *argv[]) {
 
         // Generator
         Compiler::Generator generator;
-        generator.generate(program.get());
+        generator.generate(program.get(), outputPath);
         std::cout << "[4/4] Generating bytecode...          DONE" << std::endl;
 
         std::cout << "\n------------------------------------------" << std::endl;
         std::cout << "  SUCCESS: Compilation finished" << std::endl;
-        std::cout << "  Output:  build/program.bin" << std::endl;
+        std::cout << "  Output:  " << std::filesystem::absolute(outputPath).string() << std::endl;
         std::cout << "------------------------------------------" << std::endl;
     } catch (const std::exception &e) {
         std::cerr << "\n[!] COMPILATION FAILED" << std::endl;

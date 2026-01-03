@@ -11,7 +11,7 @@ namespace Compiler {
     class Generator {
     public:
         // Entry point: Compiles the AST into bytecode and creates ../build/program.bin
-        void generate(Program *program);
+        void generate(Program *program, const std::string& outputPath);
 
     private:
         void compileFunction(const std::string &name,
@@ -51,8 +51,6 @@ namespace Compiler {
         // Helper: Returns true if the expression pushes a value onto the stack
         bool exprProducesValue(const Expression *expr,
                                const std::unordered_map<std::string, uint16_t> &nameToIdMap) const;
-
-        std::filesystem::path makeOutDir() const;
 
         int nextLabelId_ = 1;
     };
