@@ -63,7 +63,7 @@ void Interpreter::initIntrinsics() {
 
 void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
     if (!ctx.program) return;
-    
+
     if (ctx.callStack.empty()) {
         const Function* entryFunc = findFunction(ctx.program, static_cast<uint16_t>(ctx.program->entryPoint));
         if (!entryFunc && !ctx.program->functions.empty()) entryFunc = &ctx.program->functions[0];
@@ -88,7 +88,7 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              size_t jitStackSize = 65536;
              size_t maxStackSize = initialSize + jitStackSize;
              ctx.stack.resize(maxStackSize);
-             
+
              JitState state;
              state.sp = (uint64_t*)(ctx.stack.data() + initialSize);
              state.locals = (uint64_t*)(ctx.stack.data() + ctx.callStack.back().basePointer);
@@ -96,7 +96,7 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              state.hasError = 0;
              state.isHalted = 0;
              state.funcTable = jit->functionTable.data();
-             
+
              fastFunc(&state);
 
              if (state.hasError) {
@@ -104,23 +104,23 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
              }
 
              uint64_t* begin = (uint64_t*)ctx.stack.data();
-             
+
              if (state.sp < begin) {
                  ctx.errorMessage = "JIT Error: Invalid stack pointer (before stack base)";
                  throw std::runtime_error(ctx.errorMessage);
              }
-             
+
              size_t newSize = state.sp - begin;
-             
+
              if (newSize > maxStackSize) {
                  ctx.errorMessage = "JIT Error: Stack overflow (exceeded allocated size)";
                  throw std::runtime_error(ctx.errorMessage);
              }
-             
+
              ctx.stack.resize(newSize);
 
              if (state.isHalted) break;
-             
+
              if (!ctx.callStack.empty()) {
                  Value retVal = Value::fromInt(0);
                  bool hasValue = (ctx.stack.size() > ctx.callStack.back().basePointer);
@@ -128,7 +128,7 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
 
                  CallFrame frame = ctx.callStack.back();
                  ctx.callStack.pop_back();
-                 
+
                  ctx.stack.resize(frame.basePointer);
                  if (hasValue) ctx.stack.push(retVal);
 
@@ -140,7 +140,7 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
                      ctx.ip = frame.returnIp;
                  }
              } else {
-                 break; 
+                 break;
              }
              continue;
         }
