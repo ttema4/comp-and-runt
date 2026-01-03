@@ -292,7 +292,7 @@ void Interpreter::decodeAndExecute(ExecutionContext& ctx, uint8_t opcode) {
         }
 
         case OpCode::NEW_ARR_LIT: {
-            uint16_t count = ctx.readU16();
+            uint32_t count = ctx.readU32();
             if (ctx.stack.size() < count) {
                 throw std::runtime_error("Stack underflow in NEW_ARR_LIT");
             }

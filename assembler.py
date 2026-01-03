@@ -51,7 +51,7 @@ ARG_FORMATS = {
     'JZ':          'i32',
     'CALL':        'u16',
     'NEW_ARR':     None,  # Size is popped from stack
-    'NEW_ARR_LIT': 'u16', 
+    'NEW_ARR_LIT': 'u32', 
 }
 
 # NEW_ARR pops the array size from the stack (no immediate argument).
@@ -136,6 +136,8 @@ def parse_asm(filename):
                 current_func['code'].extend(struct.pack('<H', val)) # H = unsigned short (2 bytes)
             elif fmt == 'i32':
                 current_func['code'].extend(struct.pack('<i', val)) # i = int (4 bytes)
+            elif fmt == 'u32':
+                current_func['code'].extend(struct.pack('<I', val)) # I = unsigned int (4 bytes)
 
     if current_func:
         functions.append(current_func)
