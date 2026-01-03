@@ -8,6 +8,8 @@
 
 namespace VM::JIT::Runtime {
 
+static constexpr int64_t MAX_ARRAY_SIZE = 100000000; // ~800MB limit
+
 extern "C" {
 
 // --- Debug / IO ---
@@ -24,6 +26,11 @@ void jit_helper_print(JitState* state, int64_t val) {
     }
 }
 
+void jit_helper_throw_underflow(JitState* state) {
+    state->hasError = 1;
+    state->ctx->errorMessage = "Stack underflow";
+}
+
 // --- Arrays ---
 
 int64_t jit_helper_new_arr(JitState* state, int64_t sizeRaw) {
@@ -32,6 +39,7 @@ int64_t jit_helper_new_arr(JitState* state, int64_t sizeRaw) {
         int64_t size = sizeRaw >> 1; 
         // std::cout << "DEBUG: new_arr size=" << size << " sp=" << state->sp << " stack_base=" << (void*)ctx->stack.data() << std::endl;
         if (size < 0) throw std::runtime_error("Runtime Error: Negative array size");
+        if (size > MAX_ARRAY_SIZE) throw std::runtime_error("Runtime Error: Array size exceeds limit");
         
         ctx->stack.setJitTop((Value*)state->sp);
         ArrayObject* arr = ctx->heap->allocateArray(static_cast<uint32_t>(size), ctx->stack);
@@ -49,6 +57,7 @@ int64_t jit_helper_new_arr(JitState* state, int64_t sizeRaw) {
 
 int64_t jit_helper_new_arr_lit(JitState* state, int64_t count) {
     try {
+        if (count > MAX_ARRAY_SIZE) throw std::runtime_error("Runtime Error: Array literal size exceeds limit");
         ExecutionContext* ctx = state->ctx;
         ctx->stack.setJitTop((Value*)state->sp);
         ArrayObject* arr = ctx->heap->allocateArray((uint32_t)count, ctx->stack);

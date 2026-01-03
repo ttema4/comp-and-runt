@@ -83,9 +83,11 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
         if (jit && jit->hasNativeCode(funcId) && ctx.ip == 0) {
              typedef void (*NativeFunc)(JitState*);
              NativeFunc fastFunc = (NativeFunc)jit->getNativeAddress(funcId);
-             
+
              size_t initialSize = ctx.stack.size();
-             ctx.stack.resize(initialSize + 1024);
+             size_t jitStackSize = 65536;
+             size_t maxStackSize = initialSize + jitStackSize;
+             ctx.stack.resize(maxStackSize);
              
              JitState state;
              state.sp = (uint64_t*)(ctx.stack.data() + initialSize);
@@ -103,11 +105,17 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
 
              uint64_t* begin = (uint64_t*)ctx.stack.data();
              
-             if (state.sp < begin) break;
+             if (state.sp < begin) {
+                 ctx.errorMessage = "JIT Error: Invalid stack pointer (before stack base)";
+                 throw std::runtime_error(ctx.errorMessage);
+             }
              
              size_t newSize = state.sp - begin;
              
-             if (newSize > ctx.stack.capacity()) break;
+             if (newSize > maxStackSize) {
+                 ctx.errorMessage = "JIT Error: Stack overflow (exceeded allocated size)";
+                 throw std::runtime_error(ctx.errorMessage);
+             }
              
              ctx.stack.resize(newSize);
 

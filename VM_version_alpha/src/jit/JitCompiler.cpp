@@ -13,6 +13,16 @@ using namespace JIT;
 using namespace JIT::Model;
 using namespace JIT::Codegen;
 
+// Define offsets for JitState members
+namespace {
+    constexpr size_t OFF_SP = offsetof(JitState, sp);
+    constexpr size_t OFF_LOCALS = offsetof(JitState, locals);
+    constexpr size_t OFF_CTX = offsetof(JitState, ctx);
+    constexpr size_t OFF_HAS_ERROR = offsetof(JitState, hasError);
+    constexpr size_t OFF_IS_HALTED = offsetof(JitState, isHalted);
+    constexpr size_t OFF_FUNC_TABLE = offsetof(JitState, funcTable);
+}
+
 extern "C" {
     void jit_helper_print(void* state, int64_t val);
     int64_t jit_helper_new_arr(void* state, int64_t sizeRaw);
@@ -21,11 +31,17 @@ extern "C" {
     void jit_helper_set_el(void* state, int64_t arrRaw, int64_t idxRaw, int64_t valRaw);
     int64_t jit_helper_sqrt(void* state, int64_t valRaw);
     int64_t jit_helper_len(void* state, int64_t arrRaw);
+    void jit_helper_throw_underflow(void* state);
 }
 
 JitCompiler::JitCompiler(const Program& prog) : program(prog) {
     initializePipeline();
-    functionTable.resize(prog.functions.size(), nullptr);
+    // Resize function table to accommodate the largest function ID
+    uint16_t maxId = 0;
+    for (const auto& f : prog.functions) {
+        if (f.id > maxId) maxId = f.id;
+    }
+    functionTable.resize(maxId + 1, nullptr);
 }
 
 void JitCompiler::initializePipeline() {
@@ -81,6 +97,25 @@ public:
 
     uint8_t pop() {
         if (cache.empty()) {
+            // Check for stack underflow: if (SP == Locals)
+            emitter.cmp(REG_X20, REG_X21);
+            size_t safeLabel = emitter.b_cond(Condition::NE, 0);
+            
+            // Underflow case:
+            // Call jit_helper_throw_underflow(state)
+            emitter.mov(REG_X0, REG_X19); // arg0 = state
+            emitter.mov_imm(REG_X10, (uintptr_t)jit_helper_throw_underflow);
+            emitter.blr(REG_X10);
+            
+            // Exit function immediately
+            emitter.pop_pair(REG_X21, REG_X22);
+            emitter.pop_pair(REG_X19, REG_X20);
+            emitter.pop_pair(REG_X29, REG_X30);
+            emitter.ret();
+            
+            // Safe case
+            emitter.patchBranch(safeLabel, emitter.getCurrentOffset());
+            
             emitter.sub_imm(REG_X20, REG_X20, 8);
             uint8_t reg = allocateReg();
             emitter.ldr(reg, REG_X20, 0);
@@ -146,8 +181,8 @@ void JitCompiler::compileFunction(uint16_t funcId) {
 
     // x19 = JitState*
     emitter.mov(REG_X19, REG_X0);
-    emitter.ldr(REG_X20, REG_X19, 0); // SP
-    emitter.ldr(REG_X21, REG_X19, 8); // Locals
+    emitter.ldr(REG_X20, REG_X19, OFF_SP); // SP
+    emitter.ldr(REG_X21, REG_X19, OFF_LOCALS); // Locals
 
     // Map: Bytecode Offset -> ASM Offset
     std::map<size_t, size_t> bcToAsm;
@@ -239,8 +274,8 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                 case OpCode::HALT:
                     cache.flush();
                     emitter.mov_imm(REG_X0, 1);
-                    emitter.str(REG_X0, REG_X19, 32); // offset 32
-                    emitter.str(REG_X20, REG_X19, 0);
+                    emitter.str(REG_X0, REG_X19, OFF_IS_HALTED); // offset 32
+                    emitter.str(REG_X20, REG_X19, OFF_SP);
                     emitter.pop_pair(REG_X21, REG_X22);
                     emitter.pop_pair(REG_X19, REG_X20);
                     emitter.pop_pair(REG_X29, REG_X30);
@@ -262,7 +297,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov(REG_X20, REG_X21); 
                         emitter.patchBranch(p2, emitter.getCurrentOffset());
                     }
-                    emitter.str(REG_X20, REG_X19, 0);
+                    emitter.str(REG_X20, REG_X19, OFF_SP);
                     emitter.pop_pair(REG_X21, REG_X22);
                     emitter.pop_pair(REG_X19, REG_X20);
                     emitter.pop_pair(REG_X29, REG_X30);
@@ -277,6 +312,8 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         if (f.id == targetId) { targetFunc = &f; break; }
                     }
                     if (!targetFunc) break;
+                    // Ensure targetId fits in the function table
+                    if (targetId >= functionTable.size()) break;
                     
                     emitter.mov(REG_X1, REG_X20);
                     emitter.sub_imm(REG_X1, REG_X1, targetFunc->argsCount * 8);
@@ -304,12 +341,12 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                     emitter.sub_imm(REG_SP, REG_SP, 48);
                     emitter.str(REG_X20, REG_SP, 0);
                     emitter.str(REG_X1, REG_SP, 8);
-                    emitter.ldr(REG_X2, REG_X19, 16);
+                    emitter.ldr(REG_X2, REG_X19, OFF_CTX);
                     emitter.str(REG_X2, REG_SP, 16);
                     emitter.mov_imm(REG_X2, 0);
                     emitter.str(REG_X2, REG_SP, 24);
                     emitter.str(REG_X2, REG_SP, 32);
-                    emitter.ldr(REG_X2, REG_X19, 40);
+                    emitter.ldr(REG_X2, REG_X19, OFF_FUNC_TABLE);
                     emitter.str(REG_X2, REG_SP, 40);
                     emitter.ldr(REG_X3, REG_X2, targetId * 8);
                     emitter.add_imm(REG_X0, REG_SP, 0);
@@ -321,7 +358,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                     {
                          size_t p = emitter.b_cond(Condition::EQ, 0);
                          emitter.mov_imm(REG_X3, 1);
-                         emitter.str(REG_X3, REG_X19, 24);
+                         emitter.str(REG_X3, REG_X19, OFF_HAS_ERROR);
                          size_t p2 = emitter.b(0);
                          errorPatches.push_back(p2);
                          emitter.patchBranch(p, emitter.getCurrentOffset());
@@ -333,9 +370,9 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                     {
                          size_t p = emitter.b_cond(Condition::EQ, 0);
                          emitter.mov_imm(REG_X3, 1);
-                         emitter.str(REG_X3, REG_X19, 32);
+                         emitter.str(REG_X3, REG_X19, OFF_IS_HALTED);
                          emitter.add_imm(REG_SP, REG_SP, 48);
-                         emitter.str(REG_X20, REG_X19, 0);
+                         emitter.str(REG_X20, REG_X19, OFF_SP);
                          emitter.pop_pair(REG_X21, REG_X22);
                          emitter.pop_pair(REG_X19, REG_X20);
                          emitter.pop_pair(REG_X29, REG_X30);
@@ -438,7 +475,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov_imm(REG_X2, addr);
                         emitter.blr(REG_X2);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -452,14 +489,14 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                     cache.flush();
                     emitter.sub_imm(REG_X20, REG_X20, 8);
                     emitter.ldr(REG_X1, REG_X20, 0); 
-                    emitter.str(REG_X20, REG_X19, 0);
+                    emitter.str(REG_X20, REG_X19, OFF_SP);
                     emitter.mov(REG_X0, REG_X19);
                     {
                         uint64_t addr = (uint64_t)&jit_helper_new_arr;
                         emitter.mov_imm(REG_X2, addr); 
                         emitter.blr(REG_X2);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -473,18 +510,20 @@ void JitCompiler::compileFunction(uint16_t funcId) {
 
                 case OpCode::NEW_ARR_LIT: {
                     cache.flush();
-                    emitter.str(REG_X20, REG_X19, 0); 
+                    emitter.str(REG_X20, REG_X19, OFF_SP); 
                     emitter.mov(REG_X0, REG_X19);
                     {
                         int64_t count = inst.arg->asInt();
+                        if (count < 0 || count > 100000000) return; // Prevent overflow
+
                         emitter.mov_imm(REG_X1, count);
                         uint64_t addr = (uint64_t)&jit_helper_new_arr_lit;
                         emitter.mov_imm(REG_X2, addr);
                         emitter.blr(REG_X2);
-                        emitter.ldr(REG_X20, REG_X19, 0);
+                        emitter.ldr(REG_X20, REG_X19, OFF_SP);
                         emitter.sub_imm(REG_X20, REG_X20, count * 8);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -507,7 +546,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov_imm(REG_X3, addr);
                         emitter.blr(REG_X3);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -531,7 +570,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov_imm(REG_X4, addr);
                         emitter.blr(REG_X4);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -551,7 +590,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov_imm(REG_X2, addr);
                         emitter.blr(REG_X2);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -573,7 +612,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                         emitter.mov_imm(REG_X2, addr);
                         emitter.blr(REG_X2);
                     }
-                    emitter.ldr(REG_X2, REG_X19, 24);
+                    emitter.ldr(REG_X2, REG_X19, OFF_HAS_ERROR);
                     emitter.mov_imm(REG_X3, 0);
                     emitter.cmp(REG_X2, REG_X3);
                     {
@@ -646,7 +685,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
     }
     
     // Emit Epilogue for error path
-    emitter.str(REG_X20, REG_X19, 0);
+    emitter.str(REG_X20, REG_X19, OFF_SP);
     emitter.pop_pair(REG_X21, REG_X22);
     emitter.pop_pair(REG_X19, REG_X20);
     emitter.mov(REG_SP, REG_X29);

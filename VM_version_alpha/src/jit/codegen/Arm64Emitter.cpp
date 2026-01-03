@@ -230,7 +230,7 @@ void Arm64Emitter::blr(uint8_t xn) {
 }
 
 void Arm64Emitter::patchBranch(size_t instOffset, size_t targetOffset) {
-    if (instOffset + 3 >= code.size()) return; // Out of bounds
+    if (instOffset >= code.size() || code.size() - instOffset < 4) return; // Out of bounds
 
     // Reconstruct the instruction
     uint32_t inst = code[instOffset] | (code[instOffset+1] << 8) | 

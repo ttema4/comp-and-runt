@@ -9,11 +9,11 @@ cmake -B build && cmake --build build
 # Usage:
 - **Запуск VM:** 
     ```bash
-    ./build/bin/VM [--no-jit] <program.bin>
+    ./build/bin/vm [--no-jit] <program.bin>
     ```
     *Например:*
     ```bash
-    ./build/bin/VM bin-codes/task1.bin
+    ./build/bin/vm bin-codes/task1.bin
     ```
 
 

@@ -51,7 +51,9 @@ public:
         FlushInstructionCache(GetCurrentProcess(), ptr, size);
 #else
         // Change protection to RX (Read + Execute)
-        mprotect(ptr, size, PROT_READ | PROT_EXEC);
+        if (mprotect(ptr, size, PROT_READ | PROT_EXEC) != 0) {
+            throw std::runtime_error("Failed to set executable memory protection with mprotect");
+        }
         
         // Flush instruction cache (Important for ARM64!)
         __builtin___clear_cache((char*)ptr, (char*)ptr + size);
@@ -60,6 +62,7 @@ public:
     
     static void free(void* ptr, size_t size) {
 #if defined(_WIN32) || defined(_WIN64)
+        (void)size; // Unused on Windows (MEM_RELEASE requires size 0)
         VirtualFree(ptr, 0, MEM_RELEASE);
 #else
         munmap(ptr, size);

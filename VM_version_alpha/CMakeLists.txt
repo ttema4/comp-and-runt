@@ -19,8 +19,8 @@ else()
     target_compile_options(vm_core PRIVATE -Wall -Wextra -pedantic)
 endif()
 
-add_executable(VM src/main.cpp)
-target_link_libraries(VM PRIVATE vm_core)
+add_executable(vm src/main.cpp)
+target_link_libraries(vm PRIVATE vm_core)
 
 function(create_vm_test test_name source_file)
     add_executable(${test_name} ${source_file})

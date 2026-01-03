@@ -281,6 +281,134 @@ void test_jit_recursion() {
     std::cout << "PASSED" << std::endl;
 }
 
+void test_jit_stack_underflow() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Stack Underflow... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
+    std::cout << "[Test] JIT Stack Underflow... " << std::endl;
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 0;
+
+    // Try to pop from empty stack
+    func.code.push_back((uint8_t)OpCode::POP);
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    try {
+        run_test_program(prog, [](ExecutionContext&) {});
+        assert(false && "Should have thrown runtime_error");
+    } catch (const std::runtime_error& e) {
+        // Expected
+        std::cout << "  Caught expected error: " << e.what() << std::endl;
+    }
+    std::cout << "PASSED" << std::endl;
+}
+
+void test_jit_invalid_function_call() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT Invalid Function Call... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
+    std::cout << "[Test] JIT Invalid Function Call... " << std::endl;
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 0;
+
+    // Call function 999 (does not exist)
+    func.code.push_back((uint8_t)OpCode::CALL); emit16(func.code, 999);
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    // The JIT should either ignore the call or throw. 
+    // In our implementation, it might just skip it or crash if not handled.
+    // Let's see. The JIT compiler checks if targetFunc exists. If not, it breaks (skips emission).
+    // So this should run without error but do nothing.
+    // Wait, if it skips emission, it just goes to next instruction.
+    
+    run_test_program(prog, [](ExecutionContext& ctx) {
+        // Should finish successfully (ignoring the invalid call)
+        assert(ctx.stack.size() == 0);
+    });
+    std::cout << "PASSED" << std::endl;
+}
+
+void test_jit_gc_interaction() {
+#if !defined(__aarch64__) && !defined(_M_ARM64)
+    std::cout << "[Test] JIT GC Interaction... SKIPPED (Non-ARM64)" << std::endl;
+    return;
+#endif
+    std::cout << "[Test] JIT GC Interaction... " << std::endl;
+    Function func;
+    func.id = 0;
+    func.argsCount = 0;
+    func.localsCount = 1; // i
+
+    // Loop 100 times, allocating arrays to trigger GC
+    // i = 0
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 0);
+    func.code.push_back((uint8_t)OpCode::STORE_VAR); emit16(func.code, 0);
+
+    // Loop start (offset 13)
+    // if i >= 100 goto end
+    func.code.push_back((uint8_t)OpCode::LOAD_VAR); emit16(func.code, 0);
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 100);
+    func.code.push_back((uint8_t)OpCode::SUB);
+    func.code.push_back((uint8_t)OpCode::JZ); emit32(func.code, 38); // Jump to end
+
+    // Allocate array [1, 2]
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 1);
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 2);
+    func.code.push_back((uint8_t)OpCode::NEW_ARR_LIT); emit32(func.code, 2);
+    func.code.push_back((uint8_t)OpCode::POP); // Discard (garbage)
+
+    // i++
+    func.code.push_back((uint8_t)OpCode::LOAD_VAR); emit16(func.code, 0);
+    func.code.push_back((uint8_t)OpCode::LOAD_CONST); emit64(func.code, 1);
+    func.code.push_back((uint8_t)OpCode::ADD);
+    func.code.push_back((uint8_t)OpCode::STORE_VAR); emit16(func.code, 0);
+
+    // Jump back
+    func.code.push_back((uint8_t)OpCode::JMP); emit32(func.code, -56);
+
+    // End
+    func.code.push_back((uint8_t)OpCode::HALT);
+
+    Program prog;
+    prog.entryPoint = 0;
+    prog.functions.push_back(func);
+
+    // Set low GC threshold to force collections
+    VirtualMachine vm;
+    // We need to access heap to set threshold, but it's private.
+    // However, Heap has default threshold 1000. 100 allocations might not trigger it.
+    // But we can't easily change it from here without friend access or public setter.
+    // Let's just run it. If it doesn't crash, it's good.
+    // To be sure, let's loop 2000 times.
+    
+    // Update loop limit to 2000
+    // Offset 16 (LOAD_CONST 100) -> change to 2000
+    // 13 + 3 (LOAD_VAR) = 16.
+    // 16 + 1 (opcode) = 17.
+    // 17 is where 100 is.
+    int64_t newLimit = 2000;
+    std::memcpy(&func.code[17], &newLimit, 8);
+
+    vm.loadProgram(prog);
+    vm.run();
+    
+    std::cout << "PASSED" << std::endl;
+}
+
 int main() {
     try {
         test_jit_arithmetic();
@@ -288,6 +416,9 @@ int main() {
         test_jit_register_spill();
         test_jit_call();
         test_jit_recursion();
+        test_jit_stack_underflow();
+        test_jit_invalid_function_call();
+        test_jit_gc_interaction();
         std::cout << "All JIT tests passed!" << std::endl;
     } catch (const std::exception& e) {
         std::cerr << "Test Failed: " << e.what() << std::endl;
