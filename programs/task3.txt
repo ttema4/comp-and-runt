@@ -1,0 +1,43 @@
+int[] sieveOfEratosthenes(int n) {
+    bool[] isPrime = new bool[n + 1];
+
+    for (int i = 0; i < n; i = i + 1) {
+        isPrime[i] = true;
+    }
+
+    isPrime[0] = false;
+    isPrime[1] = false;
+
+    for (int i = 2; i <= sqrt_upper(n); i = i + 1) {
+        if (isPrime[i] == true) {
+            for (int j = i * i; j < n; j = j + i) {
+                isPrime[j] = false;
+            }
+        }
+    }
+
+    int ans_size = 0;
+    for (int i = 0; i <= n; i = i + 1) {
+        if (isPrime[i] == true) {
+            ans_size = ans_size + 1;
+        }
+    }
+
+    int primes_index = 0;
+    int[] primes = new int[ans_size];
+
+    for (int i = 2; i < n; i = i + 1) {
+        if (isPrime[i] == true) {
+            primes[primes_index] = i;
+            primes_index = primes_index + 1;
+        }
+    }
+
+    return primes;
+}
+
+int[] result = sieveOfEratosthenes(10000);
+
+for (int i = 0; i < len(result); i = i + 1) {
+    print(result[i]);
+}

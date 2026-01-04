@@ -38,7 +38,8 @@ int main(int argc, char *argv[]) {
             }
         } else {
             std::filesystem::path p(sourcePath);
-            outputPath = p.filename().replace_extension(".bin").string();
+            // Save .bin next to the source file
+            outputPath = p.replace_extension(".bin").string();
         }
 
         std::string sourceCode = Compiler::readFile(sourcePath);

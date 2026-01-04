@@ -4,29 +4,33 @@ cmake -B build && cmake --build build
 ```
 
 # Usage:
-- **Запуск компилятора:** 
-    ```bash
-    ./build/bin/compiler <program.txt> [path/to/result.bin]
-    ```
-    *Например:*
-    ```bash
-    ./build/bin/compiler common/examples/src/task1.txt
-    ```
-- **Запуск VM:** 
-    ```bash
-    ./build/bin/vm <program.bin> [--no-jit]
-    ```
-    *Например:*
-    ```bash
-    ./build/bin/vm common/examples/bin/task1.bin
-    ```
+Бинарные файлы `runt-compiler` и `runt-vm` создаются в корне проекта.
 
+- **Компиляция:** 
+    ```bash
+    ./runt-compiler <path/to/program.txt> [path/to/result.bin]
+    ```
+    *Например:*
+    ```bash
+    ./runt-compiler programs/task1.txt
+    ```
+    *Создаст файл `programs/task1.bin` рядом с исходником.*
+
+- **Запуск:** 
+    ```bash
+    ./runt-vm <path/to/program.bin> [--no-jit]
+    ```
+    *Например:*
+    ```bash
+    ./runt-vm programs/task1.bin
+    ```
+    *Выполнится программа `programs/task1.bin` с JIT-оптимизациями.*
 
 # Test:
 ```bash
-cd build && ctest
+ctest --test-dir build
 ```
 
-# Bytecode Standart
+# Bytecode Standart:
 [Описание стандарта байткода](common/docs/BYTECODE.md)
 
