@@ -1,29 +1,16 @@
 #include <iostream>
 #include <vector>
-#include <cassert>
 #include <cstring>
 #include <functional>
+#include <gtest/gtest.h>
 #include "vm/Interpreter.hpp"
 #include "vm/Stack.hpp"
 #include "vm/VirtualMachine.hpp"
+#include "helpers/TestHelpers.hpp"
 
 using namespace VM;
 
-void emit64(std::vector<uint8_t>& code, int64_t val) {
-    uint8_t bytes[8];
-    std::memcpy(bytes, &val, 8);
-    for (int i = 0; i < 8; ++i) code.push_back(bytes[i]);
-}
-
-void emit16(std::vector<uint8_t>& code, uint16_t val) {
-    uint8_t bytes[2];
-    std::memcpy(bytes, &val, 2);
-    for (int i = 0; i < 2; ++i) code.push_back(bytes[i]);
-}
-
-void test_gc_stress() {
-    std::cout << "[Test] GC Stress (Mark and Sweep)... ";
-
+TEST(GCTests, GCStress) {
     // We want to create MANY arrays.
     // Threshold is 10. Let's create 50.
     // Loop:
@@ -98,26 +85,13 @@ void test_gc_stress() {
     ExecutionContext ctx(&heap, &prog);
     Interpreter interpreter;
 
-    std::cout << "\n[Test] Running GC Stress Loop (50 allocations, Threshold=10)..." << std::endl;
     interpreter.run(ctx);
 
     size_t finalCount = heap.getObjectCount();
-    std::cout << "[Test] Final Heap Object Count: " << finalCount << std::endl;
-
+    
     // With a threshold of 10, we expect GC to run frequently and keep the count low.
     // It might go slightly above 10 (e.g. 11) before the next GC triggers.
     // So 12 is a safe strict upper bound.
-    assert(finalCount <= 12); 
-    
-    std::cout << "PASSED" << std::endl;
+    ASSERT_LE(finalCount, 12); 
 }
 
-int main() {
-    try {
-        test_gc_stress();
-    } catch (const std::exception& e) {
-        std::cerr << "FAILED with exception: " << e.what() << std::endl;
-        return 1;
-    }
-    return 0;
-}

@@ -1,52 +1,22 @@
 #include <iostream>
 #include <vector>
-#include <cassert>
 #include <cstring>
 #include <functional>
+#include <gtest/gtest.h>
 #include "vm/Interpreter.hpp"
 #include "vm/Stack.hpp"
 #include "vm/VirtualMachine.hpp"
 #include "common/OpCodes.hpp"
+#include "helpers/TestHelpers.hpp"
 
 using namespace VM;
 
-// --- Helpers (Copied from basic_test.cpp) ---
-
-void emit64(std::vector<uint8_t>& code, int64_t val) {
-    uint8_t bytes[8];
-    std::memcpy(bytes, &val, 8);
-    for (int i = 0; i < 8; ++i) code.push_back(bytes[i]);
-}
-
-void emit32(std::vector<uint8_t>& code, int32_t val) {
-    uint8_t bytes[4];
-    std::memcpy(bytes, &val, 4);
-    for (int i = 0; i < 4; ++i) code.push_back(bytes[i]);
-}
-
-void emit16(std::vector<uint8_t>& code, uint16_t val) {
-    uint8_t bytes[2];
-    std::memcpy(bytes, &val, 2);
-    for (int i = 0; i < 2; ++i) code.push_back(bytes[i]);
-}
-
-void run_test_program(const Program& prog, std::function<void(ExecutionContext&)> verify) {
-    VirtualMachine vm;
-    vm.loadProgram(prog);
-    vm.run();
-    if (vm.getMainContext()) {
-        verify(*vm.getMainContext());
-    }
-}
-
 // --- Tests ---
 
-void test_jit_arithmetic() {
+TEST(JitTests, Arithmetic) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Arithmetic (Reg Alloc Check)... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Arithmetic (Reg Alloc Check)... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -68,18 +38,15 @@ void test_jit_arithmetic() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 55);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 55);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_loop() {
+TEST(JitTests, Loop) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Loop (Sum 1..10)... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Loop (Sum 1..10)... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -134,19 +101,16 @@ void test_jit_loop() {
     run_test_program(prog, [](ExecutionContext& ctx) {
         // Stack contains [i, sum] because locals are on the stack
         // i = 10, sum = 55
-        assert(ctx.stack.size() == 2);
-        assert(ctx.stack.pop().asInt() == 55); // sum
-        assert(ctx.stack.pop().asInt() == 10); // i
+        ASSERT_EQ(ctx.stack.size(), 2);
+        ASSERT_EQ(ctx.stack.pop().asInt(), 55); // sum
+        ASSERT_EQ(ctx.stack.pop().asInt(), 10); // i
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_register_spill() {
+TEST(JitTests, RegisterSpill) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Register Spill (Stack Cache Stress)... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Register Spill (Stack Cache Stress)... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -171,18 +135,15 @@ void test_jit_register_spill() {
 
     run_test_program(prog, [](ExecutionContext& ctx) {
         // Sum 1..10 = 55
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 55);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 55);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_call() {
+TEST(JitTests, Call) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Function Call... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Function Call... " << std::endl;
     
     // Function 1: Add(a, b) -> a + b
     Function addFunc;
@@ -213,18 +174,15 @@ void test_jit_call() {
     prog.functions.push_back(addFunc);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 30);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 30);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_recursion() {
+TEST(JitTests, Recursion) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Recursion (Factorial)... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Recursion (Factorial)... " << std::endl;
     
     // Function 1: Fact(n)
     // if n <= 1 return 1
@@ -275,18 +233,15 @@ void test_jit_recursion() {
     prog.functions.push_back(factFunc);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 120);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 120);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_stack_underflow() {
+TEST(JitTests, StackUnderflow) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Stack Underflow... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Stack Underflow... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -302,20 +257,16 @@ void test_jit_stack_underflow() {
 
     try {
         run_test_program(prog, [](ExecutionContext&) {});
-        assert(false && "Should have thrown runtime_error");
+        FAIL() << "Should have thrown runtime_error";
     } catch (const std::runtime_error& e) {
         // Expected
-        std::cout << "  Caught expected error: " << e.what() << std::endl;
     }
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_invalid_function_call() {
+TEST(JitTests, InvalidFunctionCall) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT Invalid Function Call... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT Invalid Function Call... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -337,17 +288,14 @@ void test_jit_invalid_function_call() {
     
     run_test_program(prog, [](ExecutionContext& ctx) {
         // Should finish successfully (ignoring the invalid call)
-        assert(ctx.stack.size() == 0);
+        ASSERT_EQ(ctx.stack.size(), 0);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_jit_gc_interaction() {
+TEST(JitTests, GCInteraction) {
 #if !defined(__aarch64__) && !defined(_M_ARM64)
-    std::cout << "[Test] JIT GC Interaction... SKIPPED (Non-ARM64)" << std::endl;
-    return;
+    GTEST_SKIP() << "Skipping JIT tests on non-ARM64 architecture";
 #endif
-    std::cout << "[Test] JIT GC Interaction... " << std::endl;
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -405,24 +353,6 @@ void test_jit_gc_interaction() {
 
     vm.loadProgram(prog);
     vm.run();
-    
-    std::cout << "PASSED" << std::endl;
 }
 
-int main() {
-    try {
-        test_jit_arithmetic();
-        test_jit_loop();
-        test_jit_register_spill();
-        test_jit_call();
-        test_jit_recursion();
-        test_jit_stack_underflow();
-        test_jit_invalid_function_call();
-        test_jit_gc_interaction();
-        std::cout << "All JIT tests passed!" << std::endl;
-    } catch (const std::exception& e) {
-        std::cerr << "Test Failed: " << e.what() << std::endl;
-        return 1;
-    }
-    return 0;
-}
+

@@ -69,8 +69,7 @@ namespace Compiler {
         }
     }
 
-    bool Generator::exprProducesValue(const Expression *expr,
-                                      const std::unordered_map<std::string, uint16_t> &nameToIdMap) const {
+    bool Generator::exprProducesValue(const Expression *expr) const {
         if (!expr) return false;
 
         // Literals and variables push values
@@ -256,7 +255,7 @@ namespace Compiler {
             compileExpression(es->expression.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
 
             // Clean stack if expression produced a value but it's not used
-            bool produces = exprProducesValue(es->expression.get(), nameToIdMap);
+            bool produces = exprProducesValue(es->expression.get());
             if (produces && !isPrint) {
                 em.emitOp(OpCode::POP);
             }
@@ -374,7 +373,7 @@ namespace Compiler {
             if (forStmt->increment) {
                 compileExpression(forStmt->increment.get(), em, locals, nextLocal, patches, labels, nameToIdMap);
                 // Pop result of increment expression if any
-                bool incProduces = exprProducesValue(forStmt->increment.get(), nameToIdMap);
+                bool incProduces = exprProducesValue(forStmt->increment.get());
                 if (incProduces) {
                     em.emitOp(OpCode::POP);
                 }

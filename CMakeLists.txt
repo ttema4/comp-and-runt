@@ -15,6 +15,7 @@ include(FetchContent)
 FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
 set(INSTALL_GTEST OFF)
@@ -25,7 +26,15 @@ FetchContent_MakeAvailable(googletest)
 enable_testing()
 include(GoogleTest)
 
-enable_testing()
+# --- Shared Compiler Options ---
+add_library(project_options INTERFACE)
+target_compile_features(project_options INTERFACE cxx_std_17)
+
+if(MSVC)
+    target_compile_options(project_options INTERFACE /W4)
+else()
+    target_compile_options(project_options INTERFACE -Wall -Wextra -pedantic)
+endif()
 
 add_subdirectory(vm)
 add_subdirectory(compiler)

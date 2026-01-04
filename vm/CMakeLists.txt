@@ -3,22 +3,16 @@ list(FILTER SOURCES EXCLUDE REGEX "src/main.cpp")
 
 add_library(vm_core STATIC ${SOURCES})
 target_include_directories(vm_core PUBLIC include)
-
-if(MSVC)
-    target_compile_options(vm_core PRIVATE /W4)
-else()
-    target_compile_options(vm_core PRIVATE -Wall -Wextra -pedantic)
-endif()
+target_link_libraries(vm_core PRIVATE project_options)
 
 add_executable(vm src/main.cpp)
-target_link_libraries(vm PRIVATE vm_core)
+target_link_libraries(vm PRIVATE vm_core project_options)
 
-function(create_vm_test test_name source_file)
-    add_executable(${test_name} ${source_file})
-    target_link_libraries(${test_name} PRIVATE vm_core)
-    add_test(NAME ${test_name} COMMAND ${test_name})
-endfunction()
-
-create_vm_test(BasicTests tests/basic_test.cpp)
-create_vm_test(GCTests    tests/gc_test.cpp)
-create_vm_test(JitTests   tests/jit_test.cpp)
+add_executable(vm_tests 
+    tests/basic_test.cpp
+    tests/gc_test.cpp
+    tests/jit_test.cpp
+    tests/helpers/TestHelpers.cpp
+)
+target_link_libraries(vm_tests PRIVATE vm_core project_options GTest::gtest_main)
+gtest_discover_tests(vm_tests)

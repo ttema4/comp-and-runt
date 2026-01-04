@@ -1,47 +1,18 @@
 #include <iostream>
 #include <vector>
-#include <cassert>
 #include <cstring>
 #include <functional>
+#include <gtest/gtest.h>
 #include "vm/Interpreter.hpp"
 #include "vm/Stack.hpp"
 #include "vm/VirtualMachine.hpp"
+#include "helpers/TestHelpers.hpp"
 
 using namespace VM;
 
-// --- Helpers ---
-
-void emit64(std::vector<uint8_t>& code, int64_t val) {
-    uint8_t bytes[8];
-    std::memcpy(bytes, &val, 8);
-    for (int i = 0; i < 8; ++i) code.push_back(bytes[i]);
-}
-
-void emit32(std::vector<uint8_t>& code, int32_t val) {
-    uint8_t bytes[4];
-    std::memcpy(bytes, &val, 4);
-    for (int i = 0; i < 4; ++i) code.push_back(bytes[i]);
-}
-
-void emit16(std::vector<uint8_t>& code, uint16_t val) {
-    uint8_t bytes[2];
-    std::memcpy(bytes, &val, 2);
-    for (int i = 0; i < 2; ++i) code.push_back(bytes[i]);
-}
-
-void run_test_program(const Program& prog, std::function<void(ExecutionContext&)> verify) {
-    VirtualMachine vm;
-    vm.loadProgram(prog);
-    vm.run();
-    if (vm.getMainContext()) {
-        verify(*vm.getMainContext());
-    }
-}
-
 // --- Tests ---
 
-void test_stack_ops() {
-    std::cout << "[Test] Stack Ops (POP)... \n";
+TEST(BasicTests, StackOps) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -58,14 +29,12 @@ void test_stack_ops() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 1);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 1);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_math_basic() {
-    std::cout << "[Test] Math Basic (ADD, SUB)... \n";
+TEST(BasicTests, MathBasic) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -87,14 +56,12 @@ void test_math_basic() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 25);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 25);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_math_advanced() {
-    std::cout << "[Test] Math Advanced (MUL, DIV, MOD)... \n";
+TEST(BasicTests, MathAdvanced) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -120,14 +87,12 @@ void test_math_advanced() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 4);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 4);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_comparisons_all() {
-    std::cout << "[Test] Comparisons (EQ, NE, LT, LE, GT, GE)... \n";
+TEST(BasicTests, ComparisonsAll) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -170,7 +135,7 @@ void test_comparisons_all() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 6);
+        ASSERT_EQ(ctx.stack.size(), 6);
         int64_t ge = ctx.stack.pop().asInt(); // 0
         int64_t gt = ctx.stack.pop().asInt(); // 0
         int64_t le = ctx.stack.pop().asInt(); // 1
@@ -178,18 +143,16 @@ void test_comparisons_all() {
         int64_t ne = ctx.stack.pop().asInt(); // 1
         int64_t eq = ctx.stack.pop().asInt(); // 1
         
-        assert(ge == 0);
-        assert(gt == 0);
-        assert(le == 1);
-        assert(lt == 1);
-        assert(ne == 1);
-        assert(eq == 1);
+        ASSERT_EQ(ge, 0);
+        ASSERT_EQ(gt, 0);
+        ASSERT_EQ(le, 1);
+        ASSERT_EQ(lt, 1);
+        ASSERT_EQ(ne, 1);
+        ASSERT_EQ(eq, 1);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_control_flow_jmp() {
-    std::cout << "[Test] Control Flow JMP... \n";
+TEST(BasicTests, ControlFlowJmp) {
     // 0: JMP +9 (5 bytes) -> Target 14
     // 5: LOAD_CONST 999 (9 bytes) (Skipped)
     // 14: LOAD_CONST 1 (9 bytes)
@@ -211,14 +174,12 @@ void test_control_flow_jmp() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 1);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 1);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_control_flow_jz() {
-    std::cout << "[Test] Control Flow JZ... \n";
+TEST(BasicTests, ControlFlowJz) {
     // 0: LOAD_CONST 0 (9 bytes)
     // 9: JZ +9 (5 bytes) -> Target 14 + 9 = 23
     // 14: LOAD_CONST 999 (9 bytes)
@@ -242,15 +203,12 @@ void test_control_flow_jz() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 1);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 1);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_arrays_basic() {
-    std::cout << "[Test] Arrays Basic (NEW, SET, GET, LEN)... \n";
-    
+TEST(BasicTests, ArraysBasic) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -286,21 +244,18 @@ void test_arrays_basic() {
 
     run_test_program(prog, [](ExecutionContext& ctx) {
         // Stack: [Local(Ref), 42, 5]
-        assert(ctx.stack.size() == 3);
+        ASSERT_EQ(ctx.stack.size(), 3);
         int64_t len = ctx.stack.pop().asInt();
         int64_t val = ctx.stack.pop().asInt();
         Value ref = ctx.stack.pop();
         
-        assert(val == 42);
-        assert(len == 5);
-        assert(ref.isRef());
+        ASSERT_EQ(val, 42);
+        ASSERT_EQ(len, 5);
+        ASSERT_TRUE(ref.isRef());
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_arrays_literal() {
-    std::cout << "[Test] Arrays Literal (NEW_ARR_LIT)... \n";
-    
+TEST(BasicTests, ArraysLiteral) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -328,15 +283,12 @@ void test_arrays_literal() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 20);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 20);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_arrays_literal_underflow() {
-    std::cout << "[Test] Arrays Literal Underflow... \n";
-    
+TEST(BasicTests, ArraysLiteralUnderflow) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -362,13 +314,10 @@ void test_arrays_literal_underflow() {
         }
     }
     
-    assert(caught);
-    std::cout << "PASSED" << std::endl;
+    ASSERT_TRUE(caught);
 }
 
-void test_jump_out_of_bounds() {
-    std::cout << "[Test] Jump Out of Bounds... \n";
-    
+TEST(BasicTests, JumpOutOfBounds) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -391,13 +340,10 @@ void test_jump_out_of_bounds() {
         }
     }
     
-    assert(caught);
-    std::cout << "PASSED" << std::endl;
+    ASSERT_TRUE(caught);
 }
 
-void test_invalid_var_access() {
-    std::cout << "[Test] Invalid Variable Access... \n";
-    
+TEST(BasicTests, InvalidVarAccess) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -420,13 +366,10 @@ void test_invalid_var_access() {
         }
     }
     
-    assert(caught);
-    std::cout << "PASSED" << std::endl;
+    ASSERT_TRUE(caught);
 }
 
-void test_call_ret() {
-    std::cout << "[Test] CALL/RET... \n";
-    
+TEST(BasicTests, CallRet) {
     Function mainFunc;
     mainFunc.id = 0;
     mainFunc.argsCount = 0;
@@ -447,15 +390,12 @@ void test_call_ret() {
     prog.functions.push_back(subFunc);
     
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 123);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 123);
     });
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_intrinsic_sqrt() {
-    std::cout << "[Test] Intrinsic SQRT(144)... \n";
-
+TEST(BasicTests, IntrinsicSqrt) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -472,16 +412,12 @@ void test_intrinsic_sqrt() {
     prog.functions.push_back(func);
 
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 1);
-        assert(ctx.stack.peek().asInt() == 12);
+        ASSERT_EQ(ctx.stack.size(), 1);
+        ASSERT_EQ(ctx.stack.peek().asInt(), 12);
     });
-
-    std::cout << "PASSED" << std::endl;
 }
 
-void test_intrinsic_print() {
-    std::cout << "[Test] Intrinsic PRINT... \n";
-
+TEST(BasicTests, IntrinsicPrint) {
     Function func;
     func.id = 0;
     func.argsCount = 0;
@@ -501,35 +437,8 @@ void test_intrinsic_print() {
     // We just verify it doesn't crash. 
     // In a real test framework we might capture stdout.
     run_test_program(prog, [](ExecutionContext& ctx) {
-        assert(ctx.stack.size() == 0); // PRINT consumes the value
+        ASSERT_EQ(ctx.stack.size(), 0); // PRINT consumes the value
     });
-
-    std::cout << "PASSED" << std::endl;
 }
 
-int main() {
-    std::cout << "Running Extended Unit Tests..." << std::endl;
-    
-    try {
-        test_stack_ops();
-        test_math_basic();
-        test_math_advanced();
-        test_comparisons_all();
-        test_control_flow_jmp();
-        test_control_flow_jz();
-        test_arrays_basic();
-        test_arrays_literal();
-        test_arrays_literal_underflow();
-        test_jump_out_of_bounds();
-        test_invalid_var_access();
-        test_call_ret();
-        test_intrinsic_sqrt();
-        test_intrinsic_print();
-    } catch (const std::exception& e) {
-        std::cerr << "FAILED with exception: " << e.what() << std::endl;
-        return 1;
-    }
 
-    std::cout << "All tests passed!" << std::endl;
-    return 0;
-}

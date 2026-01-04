@@ -49,8 +49,7 @@ namespace Compiler {
         std::unordered_map<std::string, bool> functionReturns_;
 
         // Helper: Returns true if the expression pushes a value onto the stack
-        bool exprProducesValue(const Expression *expr,
-                               const std::unordered_map<std::string, uint16_t> &nameToIdMap) const;
+        bool exprProducesValue(const Expression *expr) const;
 
         int nextLabelId_ = 1;
     };

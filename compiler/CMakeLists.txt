@@ -3,9 +3,10 @@ list(FILTER SOURCES EXCLUDE REGEX "src/main.cpp")
 
 add_library(compiler_core STATIC ${SOURCES})
 target_include_directories(compiler_core PUBLIC include)
+target_link_libraries(compiler_core PRIVATE project_options)
 
 add_executable(compiler src/main.cpp)
-target_link_libraries(compiler PRIVATE compiler_core)
+target_link_libraries(compiler PRIVATE compiler_core project_options)
 
 add_executable(compiler_tests
         tests/tokenizer_test.cpp
@@ -18,6 +19,7 @@ add_executable(compiler_tests
 target_link_libraries(compiler_tests
         PRIVATE
         compiler_core
+        project_options
         GTest::gtest_main
 )
 

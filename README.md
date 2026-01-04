@@ -4,9 +4,17 @@ cmake -B build && cmake --build build
 ```
 
 # Usage:
+- **Запуск компилятора:** 
+    ```bash
+    ./build/bin/compiler <program.txt> [path/to/result.bin]
+    ```
+    *Например:*
+    ```bash
+    ./build/bin/compiler common/examples/src/task1.txt
+    ```
 - **Запуск VM:** 
     ```bash
-    ./build/bin/vm [--no-jit] <program.bin>
+    ./build/bin/vm <program.bin> [--no-jit]
     ```
     *Например:*
     ```bash
