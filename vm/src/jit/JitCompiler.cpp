@@ -5,6 +5,7 @@
 #include "jit/codegen/ExecutableMemory.hpp"
 #include <iostream>
 #include <iomanip>
+#include <chrono>
 #include <map>
 
 namespace VM {
@@ -131,6 +132,9 @@ public:
 }
 
 void JitCompiler::compileFunction(uint16_t funcId) {
+    using Clock = std::chrono::steady_clock;
+    auto compileStart = Clock::now();
+
     const Function* func = nullptr;
     for (const auto& f : program.functions) {
         if (f.id == funcId) {
@@ -433,8 +437,11 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                 case OpCode::MUL: {
                     uint8_t r2 = cache.pop();
                     uint8_t r1 = cache.pop();
+
+                    emitter.asr_imm(r1, r1, 1);
+                    emitter.asr_imm(r2, r2, 1);
                     emitter.mul(r1, r1, r2);
-                    emitter.asr_imm(r1, r1, 1); // Fix tag: (a*2)*(b*2) = (a*b)*4 -> (a*b)*2
+                    emitter.add(r1, r1, r1);
                     cache.push(r1);
                     break;
                 }
@@ -702,8 +709,12 @@ void JitCompiler::compileFunction(uint16_t funcId) {
     if (funcId < functionTable.size()) {
         functionTable[funcId] = mem;
     }
+
+    auto compileEnd = Clock::now();
+    double ms = std::chrono::duration_cast<std::chrono::microseconds>(compileEnd - compileStart).count() / 1000.0;
     std::cout << "  [+] Function " << std::setw(3) << funcId 
-              << " : " << std::setw(4) << size << " bytes native code" << std::endl;
+              << " : " << std::setw(4) << size << " bytes native code in "
+              << std::fixed << std::setprecision(3) << ms << " ms" << std::endl;
 }
 
 } // namespace VM

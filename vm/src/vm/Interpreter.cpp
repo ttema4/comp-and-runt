@@ -4,6 +4,7 @@
 #include <iostream>
 #include <cmath>
 #include <stdexcept>
+#include <random>
 
 namespace VM {
 
@@ -48,6 +49,16 @@ static void intrinsic_len(ExecutionContext& ctx) {
     ctx.stack.push(Value::fromInt(arr->length));
 }
 
+static std::mt19937 rng(std::random_device{}());
+
+static void intrinsic_rand(ExecutionContext& ctx) {
+    int64_t max = popInt(ctx);
+    int64_t min = popInt(ctx);
+    if (min > max) throw std::runtime_error("Runtime Error: rand min > max");
+    std::uniform_int_distribution<int64_t> dist(min, max);
+    ctx.stack.push(Value::fromInt(dist(rng)));
+}
+
 // --- Interpreter ---
 
 Interpreter::Interpreter() {
@@ -59,6 +70,7 @@ void Interpreter::initIntrinsics() {
     intrinsics[static_cast<uint8_t>(OpCode::PRINT) - 0x50] = &intrinsic_print;
     intrinsics[static_cast<uint8_t>(OpCode::SQRT) - 0x50]  = &intrinsic_sqrt;
     intrinsics[static_cast<uint8_t>(OpCode::LEN) - 0x50]   = &intrinsic_len;
+    intrinsics[static_cast<uint8_t>(OpCode::RAND) - 0x50]  = &intrinsic_rand;
 }
 
 void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {

@@ -36,7 +36,7 @@ int[] sieveOfEratosthenes(int n) {
     return primes;
 }
 
-int[] result = sieveOfEratosthenes(10000);
+int[] result = sieveOfEratosthenes(100000);
 
 for (int i = 0; i < len(result); i = i + 1) {
     print(result[i]);
