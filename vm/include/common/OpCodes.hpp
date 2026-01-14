@@ -42,7 +42,8 @@ enum class OpCode : uint8_t {
     // 3.6. Intrinsics
     PRINT       = 0x50,
     LEN         = 0x51,
-    SQRT        = 0x52
+    SQRT        = 0x52,
+    RAND        = 0x53
 };
 
 } // namespace VM

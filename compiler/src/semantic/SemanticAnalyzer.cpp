@@ -296,6 +296,23 @@ namespace Compiler {
         Symbol sqrtSymbol("sqrt_upper", sqrtFunc->returnType.get(), true, sqrtFunc.get());
         currentScope->define(sqrtSymbol);
         builtinFunctions.push_back(std::move(sqrtFunc));
+
+        // int rand(int, int)
+        auto randReturnType = std::make_unique<Type>(0, KW_INT);
+        auto randFunc = std::make_unique<FunctionDecl>(0, std::move(randReturnType), "rand");
+
+        auto paramMin = std::make_unique<Type>(0, KW_INT);
+        randFunc->parameters.push_back(
+            std::make_unique<Parameter>(0, std::move(paramMin), "min")
+        );
+        auto paramMax = std::make_unique<Type>(0, KW_INT);
+        randFunc->parameters.push_back(
+            std::make_unique<Parameter>(0, std::move(paramMax), "max")
+        );
+
+        Symbol randSymbol("rand", randFunc->returnType.get(), true, randFunc.get());
+        currentScope->define(randSymbol);
+        builtinFunctions.push_back(std::move(randFunc));
     }
 
     bool SemanticAnalyzer::canAssign(Type *target, Type *value) {

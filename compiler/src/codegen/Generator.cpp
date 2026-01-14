@@ -88,6 +88,7 @@ namespace Compiler {
             if (call->name == "print") return false;
             if (call->name == "len") return true;
             if (call->name == "sqrt_upper") return true;
+            if (call->name == "rand") return true;
 
             auto it = functionReturns_.find(call->name);
             if (it != functionReturns_.end()) return it->second;
@@ -143,6 +144,7 @@ namespace Compiler {
         functionReturns_["print"] = false;
         functionReturns_["len"] = true;
         functionReturns_["sqrt_upper"] = true;
+        functionReturns_["rand"] = true;
 
         // Compile Main
         compileFunction("main", 0, &program->statements, nullptr, funcs[0], nameToId);
@@ -438,6 +440,10 @@ namespace Compiler {
             }
             if (call->name == "sqrt_upper") {
                 em.emitOp(OpCode::SQRT);
+                return;
+            }
+            if (call->name == "rand") {
+                em.emitOp(OpCode::RAND);
                 return;
             }
 

@@ -643,10 +643,28 @@ namespace Compiler {
             // Check if it's a function declaration (starts with type keyword)
             if (token.type == KW_INT || token.type == KW_LONG ||
                 token.type == KW_BOOL || token.type == KW_VOID) {
+
+                bool isVarDecl = false;
+                // Check for regular variable: Type ID = ... or Type ID ;
+                if (peek(1).type == TOKEN_IDENTIFIER) {
+                    if (peek(2).type == OP_ASSIGN || peek(2).type == SEMICOLON) {
+                        isVarDecl = true;
+                    }
+                }
+                // Check for array variable: Type [] ID = ... or Type [] ID ;
+                else if (peek(1).type == LBRACKET && peek(2).type == RBRACKET &&
+                         peek(3).type == TOKEN_IDENTIFIER) {
+                    if (peek(4).type == OP_ASSIGN || peek(4).type == SEMICOLON) {
+                        isVarDecl = true;
+                    }
+                }
+
                 // Check if next token is identifier and then '(' (function)
                 // vs identifier and then ';' or '=' (variable declaration)
-                if ((peek(1).type == TOKEN_IDENTIFIER && peek(2).type == LPAREN) ||
-                    (peek(3).type == TOKEN_IDENTIFIER && peek(4).type == LPAREN)) {
+                // We explicitly check !isVarDecl to prioritize variable declarations in case of ambiguity
+                if (!isVarDecl && ((peek(1).type == TOKEN_IDENTIFIER && peek(2).type == LPAREN) ||
+                    (peek(1).type == LBRACKET && peek(2).type == RBRACKET && 
+                     peek(3).type == TOKEN_IDENTIFIER && peek(4).type == LPAREN))) {
                     program->functions.push_back(parseFunction());
                 } else {
                     // Top-level variable declaration or statement
