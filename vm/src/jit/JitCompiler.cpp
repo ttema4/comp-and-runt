@@ -5,6 +5,7 @@
 #include "jit/codegen/ExecutableMemory.hpp"
 #include <iostream>
 #include <iomanip>
+#include <chrono>
 #include <map>
 
 namespace VM {
@@ -131,6 +132,9 @@ public:
 }
 
 void JitCompiler::compileFunction(uint16_t funcId) {
+    using Clock = std::chrono::steady_clock;
+    auto compileStart = Clock::now();
+
     const Function* func = nullptr;
     for (const auto& f : program.functions) {
         if (f.id == funcId) {
@@ -702,8 +706,12 @@ void JitCompiler::compileFunction(uint16_t funcId) {
     if (funcId < functionTable.size()) {
         functionTable[funcId] = mem;
     }
+
+    auto compileEnd = Clock::now();
+    double ms = std::chrono::duration_cast<std::chrono::microseconds>(compileEnd - compileStart).count() / 1000.0;
     std::cout << "  [+] Function " << std::setw(3) << funcId 
-              << " : " << std::setw(4) << size << " bytes native code" << std::endl;
+              << " : " << std::setw(4) << size << " bytes native code in "
+              << std::fixed << std::setprecision(3) << ms << " ms" << std::endl;
 }
 
 } // namespace VM
