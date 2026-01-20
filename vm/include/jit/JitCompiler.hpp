@@ -5,6 +5,7 @@
 #include <memory>
 #include <unordered_map>
 #include <cstdint>
+#include <set>
 
 namespace VM {
 
@@ -30,34 +31,23 @@ public:
     explicit JitCompiler(const Program& program);
     
     std::vector<void*> functionTable; // Global table of JIT entry points
-    /**
-     * Compiles a function from bytecode to native code.
-     * Applies registered optimization passes.
-     */
+
     void compileFunction(uint16_t funcId);
 
-    /**
-     * Checks if a function has been JIT-compiled.
-     */
     bool hasNativeCode(uint16_t funcId) const {
-        return nativeFunctions.count(funcId) > 0;
+        return funcId < functionTable.size() && functionTable[funcId] != nullptr;
     }
 
-    /**
-     * Returns the address of the native code for a function.
-     */
     void* getNativeAddress(uint16_t funcId) const {
-        auto it = nativeFunctions.find(funcId);
-        return it != nativeFunctions.end() ? it->second : nullptr;
+        if (funcId >= functionTable.size()) return nullptr;
+        return functionTable[funcId];
     }
 
 private:
-
     const Program& program;
+    std::map<uint16_t, void*> nativeFunctions;
     std::vector<std::unique_ptr<JIT::IOptimizationPass>> optimizationPipeline;
-    
-    // Maps function IDs to their entry points in executable memory
-    std::unordered_map<uint16_t, void*> nativeFunctions;
+    std::set<uint16_t> compilingFunctions;
 
     void initializePipeline();
 };

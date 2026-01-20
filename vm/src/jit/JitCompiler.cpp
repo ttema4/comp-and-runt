@@ -132,6 +132,11 @@ public:
 }
 
 void JitCompiler::compileFunction(uint16_t funcId) {
+    if (hasNativeCode(funcId)) return;
+    if (compilingFunctions.count(funcId)) return; // Break cycle
+
+    compilingFunctions.insert(funcId);
+
     using Clock = std::chrono::steady_clock;
     auto compileStart = Clock::now();
 
@@ -142,9 +147,24 @@ void JitCompiler::compileFunction(uint16_t funcId) {
             break;
         }
     }
-    if (!func) return;
+    if (!func) {
+        compilingFunctions.erase(funcId);
+        return;
+    }
 
     auto cfg = IRBuilder::build(*func);
+
+    // Recursive Compilation: Scan for CALLs
+    for (const auto& block : cfg->getBlocks()) {
+        for (const auto& inst : block->instructions) {
+            if (inst.op == OpCode::CALL) {
+                uint16_t targetId = static_cast<uint16_t>(inst.arg->asInt());
+                if (!hasNativeCode(targetId)) {
+                    compileFunction(targetId);
+                }
+            }
+        }
+    }
 
     for (auto& pass : optimizationPipeline) {
         pass->run(*cfg);
@@ -169,6 +189,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                 default:
                     if (inst.pseudoOp != PseudoOp::NONE) break;
                     // std::cerr << "JIT: Skipping function " << funcId << " (opcode " << (int)inst.op << ")" << std::endl;
+                    compilingFunctions.erase(funcId);
                     return;
             }
         }
@@ -399,7 +420,10 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                 
                 case OpCode::LOAD_VAR: {
                     uint16_t idx = static_cast<uint16_t>(inst.arg->asInt());
-                    if (idx >= func->localsCount) return; // Abort JIT on invalid access
+                    if (idx >= func->localsCount) {
+                        compilingFunctions.erase(funcId);
+                        return; // Abort JIT on invalid access
+                    }
                     uint8_t r = cache.allocateReg();
                     emitter.ldr(r, REG_X21, idx * 8);
                     cache.push(r);
@@ -408,7 +432,10 @@ void JitCompiler::compileFunction(uint16_t funcId) {
 
                 case OpCode::STORE_VAR: {
                     uint16_t idx = static_cast<uint16_t>(inst.arg->asInt());
-                    if (idx >= func->localsCount) return; // Abort JIT on invalid access
+                    if (idx >= func->localsCount) {
+                        compilingFunctions.erase(funcId);
+                        return; // Abort JIT on invalid access
+                    }
                     uint8_t r = cache.pop();
                     emitter.str(r, REG_X21, idx * 8);
                     break;
@@ -521,7 +548,10 @@ void JitCompiler::compileFunction(uint16_t funcId) {
                     emitter.mov(REG_X0, REG_X19);
                     {
                         int64_t count = inst.arg->asInt();
-                        if (count < 0 || count > 100000000) return; // Prevent overflow
+                        if (count < 0 || count > 100000000) {
+                            compilingFunctions.erase(funcId);
+                            return; // Prevent overflow
+                        }
 
                         emitter.mov_imm(REG_X1, count);
                         uint64_t addr = (uint64_t)&jit_helper_new_arr_lit;
@@ -681,6 +711,7 @@ void JitCompiler::compileFunction(uint16_t funcId) {
             emitter.patchBranch(patchPos, targetAsm);
         } else {
             std::cout << "JIT: Unresolved jump target " << targetBC << " in func " << funcId << std::endl;
+            compilingFunctions.erase(funcId);
             return; // Abort JIT
         }
     }
@@ -709,6 +740,8 @@ void JitCompiler::compileFunction(uint16_t funcId) {
     if (funcId < functionTable.size()) {
         functionTable[funcId] = mem;
     }
+
+    compilingFunctions.erase(funcId);
 
     auto compileEnd = Clock::now();
     double ms = std::chrono::duration_cast<std::chrono::microseconds>(compileEnd - compileStart).count() / 1000.0;

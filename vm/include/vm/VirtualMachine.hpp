@@ -9,13 +9,16 @@ namespace VM {
 
 class VirtualMachine {
 public:
+    enum class JitMode { Disabled, AOT, Hot };
+
     VirtualMachine();
     ~VirtualMachine();
 
     void loadProgram(const Program& prog);
     void run();
     
-    void setJitEnabled(bool enabled) { jitEnabled = enabled; }
+    void setJitMode(JitMode mode) { jitMode = mode; }
+    JitMode getJitMode() const { return jitMode; }
 
     ExecutionContext* getMainContext() const { return mainContext; }
 
@@ -24,7 +27,7 @@ private:
     Heap heap;
     Interpreter interpreter;
     JitCompiler* jit = nullptr;
-    bool jitEnabled = true;
+    JitMode jitMode = JitMode::AOT;
     
     // The state is now encapsulated here
     // In future, this could be a vector<ExecutionContext*> for threads
