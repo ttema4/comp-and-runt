@@ -28,18 +28,22 @@ void VirtualMachine::loadProgram(const Program& prog) {
     
     // Only enable JIT on ARM64
 #if defined(__aarch64__) || defined(_M_ARM64)
-    if (jitEnabled) {
+    if (jitMode != JitMode::Disabled) {
         jit = new JitCompiler(program);
-        // Compile ALL functions
-        for (const auto& func : program.functions) {
-            jit->compileFunction(func.id);
+        
+        if (jitMode == JitMode::AOT) {
+            // Compile ALL functions
+            for (const auto& func : program.functions) {
+                jit->compileFunction(func.id);
+            }
         }
+        // In Hot mode, we compile nothing initially
     }
 #else
     // Disable JIT on non-ARM64 platforms to prevent SegFaults
-    if (jitEnabled) {
+    if (jitMode != JitMode::Disabled) {
         std::cerr << "Warning: JIT is only supported on ARM64. Falling back to Interpreter." << std::endl;
-        jitEnabled = false;
+        jitMode = JitMode::Disabled;
     }
 #endif
 }
@@ -50,7 +54,8 @@ void VirtualMachine::run() {
         return;
     }
     
-    interpreter.run(*mainContext, jit);
+    bool hotJit = (jitMode == JitMode::Hot);
+    interpreter.run(*mainContext, jit, hotJit);
 }
 
 } // namespace VM

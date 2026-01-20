@@ -73,7 +73,7 @@ void Interpreter::initIntrinsics() {
     intrinsics[static_cast<uint8_t>(OpCode::RAND) - 0x50]  = &intrinsic_rand;
 }
 
-void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
+void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit, bool hotJitEnabled) {
     if (!ctx.program) return;
 
     if (ctx.callStack.empty()) {
@@ -92,12 +92,23 @@ void Interpreter::run(ExecutionContext& ctx, JitCompiler* jit) {
 
         uint16_t funcId = ctx.currentFunction->id;
 
+        // Hot JIT Trigger
+        if (hotJitEnabled && jit && ctx.ip == 0) {
+            if (!jit->hasNativeCode(funcId)) {
+                hotnessCounters[funcId]++;
+                if (hotnessCounters[funcId] >= HOTNESS_THRESHOLD) {
+                    std::cout << "THRESHOLD REACHED" << std::endl;
+                    jit->compileFunction(funcId);
+                }
+            }
+        }
+
         if (jit && jit->hasNativeCode(funcId) && ctx.ip == 0) {
              typedef void (*NativeFunc)(JitState*);
              NativeFunc fastFunc = (NativeFunc)jit->getNativeAddress(funcId);
 
              size_t initialSize = ctx.stack.size();
-             size_t jitStackSize = 65536;
+             size_t jitStackSize = 4096;
              size_t maxStackSize = initialSize + jitStackSize;
              ctx.stack.resize(maxStackSize);
 
