@@ -1,36 +1,57 @@
+# HooDA Language
+
+HooDA is a statically typed programming language designed for efficient execution on a custom stack-based Virtual Machine with JIT compilation and Garbage Collection support.
+
+### Language Features
+*   **Syntax**: Classic C/Java-style syntax with standard control structures (`if`, `while`, `for`, `return`).
+*   **Type System**: Strongly typed. Supports `int` (signed 64-bit), `bool`, and reference-based arrays (`int[]`, `bool[]`).
+*   **Memory Management**: Automatic memory management via a **Mark-and-Sweep Garbage Collector**. Arrays are allocated on the heap.
+*   **Virtual Machine**: Stack-based architecture using Tagged Pointers to distinguish between primitives (Tag=0) and references (Tag=1).
+*   **Performance**:
+    *   **AOT approach**: Provides up to **20x** performance improvement.
+    *   **JIT compilation**: Provides ~**3x** average performance improvement for hot paths.
+*   **Built-ins (Intrinsics)**:
+    *   `print(val)`: Output value to stdout.
+    *   `len(arr)`: Get the length of an array.
+    *   `sqrt_upper(val)`: Calculate ceiling square root.
+    *   `rand(min, max)`: Generate a random integer in the range `[min, max]`.
+
+---
+
 # Build:
 ```bash
 cmake -B build && cmake --build build
 ```
 
 # Usage:
-Бинарные файлы `runt-compiler` и `runt-vm` создаются в корне проекта.
+Binaries `comp-hooda` and `vm-hooda` are created in the project root:
 
-- **Компиляция:** 
+- **Compilation:** 
     ```bash
-    ./runt-compiler <path/to/program.txt> [path/to/result.bin]
+    ./comp-hooda <path/to/program.txt> [path/to/result.bin]
     ```
-    *Например:*
+    *Example:*
     ```bash
-    ./runt-compiler programs/task1.txt
+    ./comp-hooda programs/task1.txt
     ```
-    *Создаст файл `programs/task1.bin` рядом с исходником.*
+    *Creates `programs/task1.bin` next to the source file.*
 
-- **Запуск:** 
+- **Execution:** 
     ```bash
-    ./runt-vm <path/to/program.bin> [--no-jit]
+    ./vm-hooda <path/to/program.bin> [--no-jit]
     ```
-    *Например:*
+    *Example:*
     ```bash
-    ./runt-vm programs/task1.bin
+    ./vm-hooda programs/task1.bin
     ```
-    *Выполнится программа `programs/task1.bin` с JIT-оптимизациями.*
+    *Runs `programs/task1.bin` with JIT optimizations enabled.*
 
 # Test:
 ```bash
 ctest --test-dir build
 ```
 
-# Bytecode Standart:
-[Описание стандарта байткода](common/docs/BYTECODE.md)
+# Documentation:
+*   [Bytecode Standard [rus]](common/docs/BYTECODE.md)
+*   [JIT Optimizations [rus]](common/docs/JIT_OPTIMIZATIONS.md)
 
