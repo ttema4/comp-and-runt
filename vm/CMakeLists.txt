@@ -9,7 +9,7 @@ add_executable(vm src/main.cpp)
 target_link_libraries(vm PRIVATE vm_core project_options)
 set_target_properties(vm PROPERTIES 
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_NAME "runt-vm"
+    OUTPUT_NAME "vm-hooda"
 )
 
 add_executable(vm_tests 

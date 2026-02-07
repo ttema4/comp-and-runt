@@ -9,7 +9,7 @@ add_executable(compiler src/main.cpp)
 target_link_libraries(compiler PRIVATE compiler_core project_options)
 set_target_properties(compiler PROPERTIES 
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_NAME "runt-compiler"
+    OUTPUT_NAME "comp-hooda"
 )
 
 add_executable(compiler_tests
